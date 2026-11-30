@@ -346,6 +346,33 @@ tr.me-row td{background:var(--surface-2);font-weight:600}tr.me-row td:first-chil
 .odds{color:var(--ink);font-weight:600}
 .st{display:inline-grid;place-items:center;min-width:20px;height:16px;padding:0 4px;border-radius:4px;font-size:9.5px;font-weight:800;letter-spacing:.03em;background:var(--bad);color:#fff;flex:none}
 .st-Q{background:var(--warn);color:#1a1200}
+/* Return outlook (player card) and the small return tags next to injured players */
+.ret{background:var(--surface-2);border-radius:var(--r-sm);padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;scroll-margin:12px;transition:box-shadow .5s}
+.ret.ret-flash{box-shadow:0 0 0 2px var(--accent)}
+.ret-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.ret-top .lab2{margin:0}
+.ret-head{font-size:17px;line-height:1.25;letter-spacing:-.01em}
+.ret-st{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);min-width:0}
+.ret-conf{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid var(--line);color:var(--muted);background:var(--surface)}
+.ret-conf.rep{border-color:transparent;background:var(--good-soft);color:var(--good)}
+.ret-bar{margin-top:6px}
+.ret-track{position:relative;height:6px;border-radius:99px;background:var(--surface-3)}
+.ret-fill{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--bad)}
+.ret-Q .ret-fill,.ret-D .ret-fill{background:var(--warn)}
+.ret-band{position:absolute;top:0;bottom:0;border-radius:0 99px 99px 0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 45%,transparent) 0 3px,transparent 3px 6px)}
+.ret-now{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--surface);border:3px solid var(--ink)}
+.ret-ax{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ret-ax-now{font-weight:700;color:var(--ink)}
+.ret-kv{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--muted)}.ret-kv b{color:var(--ink);font-family:var(--f-mono)}
+.ret-note{margin:2px 0 0;font-size:13px;font-weight:600}
+.ret-said{padding-top:6px;border-top:1px solid var(--line)}
+.rtag{appearance:none;font:inherit;flex:none;display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:4px;border:0;font-size:10px;font-weight:700;letter-spacing:.01em;white-space:nowrap;cursor:pointer;background:var(--bad-soft);color:var(--bad)}
+.rtag-D{background:var(--warn-soft);color:var(--warn)}
+.rtag:hover{box-shadow:inset 0 0 0 1px currentColor}
+.psub .rtag,.ros-who small .rtag{margin-left:6px;vertical-align:1px}
+/* the trade builder's roster tiles are too narrow for the tag on a phone */
+@media (max-width:760px){.ros-row .rtag{display:none}}
+/* an injured player's card has three scouting boxes (his status moved up into Return outlook): the last one fills the row */
+.scout-grid>div:last-child:nth-child(odd){grid-column:1/-1}
 .badge.risk{background:var(--bad-soft);color:var(--bad)}.badge.opp{background:var(--good-soft);color:var(--good)}
 .mini-row .psub,.scout-grid .psub{white-space:normal}
 .scout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

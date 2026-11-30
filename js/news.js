@@ -467,7 +467,7 @@ async function tmnLoadArt(Ls){const L=tmnArtPlayers(Ls);if(!L.length||TMN.artBus
   if(TMN.art&&TMN.art.key===q&&Date.now()-TMN.art.at<10*60e3)return;TMN.artBusy=true;
   let ok=false;
   try{const r=await tmFetch('/api/news?feed='+encodeURIComponent(q)+'&b='+Math.floor(Date.now()/600000));const j=r.ok?await r.json():null;
-    if(j&&Array.isArray(j.items)){ok=true;TMN.art={key:q,at:Date.now(),items:j.items};try{localStorage.setItem(TMN_ART_LS,JSON.stringify(TMN.art))}catch(e){}}
+    if(j&&Array.isArray(j.items)){ok=true;TMN.art={key:q,at:Date.now(),items:j.items};try{localStorage.setItem(TMN_ART_LS,JSON.stringify(TMN.art))}catch(e){}if(typeof retRescan==='function')retRescan()}
     else tmnFail('art','status '+r.status)}catch(e){tmnFail('art',e)}
   TMN.artBusy=false;tmnLoadState('art',ok);if(tab==='news')tmnRenderBody()}
 /* a news load that failed: noted for the problem report (diagReport in app.js), retried in a minute instead of ten,

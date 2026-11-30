@@ -122,17 +122,169 @@ const activeOf=T=>{const ir=irOf(T);return T.players.filter(id=>!ir.includes(id)
 const irSet=()=>new Set(S.teams.flatMap(irOf));
 function irState(T){const ir=irOf(T),open=Math.max(0,irSlots()-ir.length),known=hasStatusData();
   return {ir,open,cand:known?activeOf(T).filter(irEligible).sort((a,b)=>tv(b)-tv(a)):[],stale:known?ir.filter(id=>!irEligible(id)):[]}}
-/* IR players coming back this season. ESPN's return date decides (from /api/live notes) unless its note calls the injury
-   season-ending, or its designated-to-return flag (IR-R) says he's practicing. With neither, he isn't treated as coming back.
-   Only IR players who are coming back show under Available and on the waiver wire. */
-const SEASON_OVER=/season[- ]ending|out for the (?:rest of the |remainder of the )?season|(?:miss|sidelined for|done for) the (?:rest|remainder) of the (?:\d{4} )?season|done for the (?:\d{4} )?season/i;
+/* ===== Return outlook: ONE answer to "when is he back", read by everything =====
+   retInfo(id) is the only place a return week is worked out. The player card, the small "Back Wk 14" tags, irReturn(),
+   retWeek() and so the trade grade, lineup math and Season Sim all read it, so they can never disagree.
+   Where the answer comes from, in this order:
+   1. The injury feed the user's statuses come from (statusSrc()): its return date, or its note calling the injury season-ending.
+   2. A timeline in a report about that player ("expected to miss 4-6 weeks", "out until December"). The newest report wins.
+   3. Our own rules, always marked as an estimate: IR = at least 4 games from the first one missed, Out = back next week,
+      Questionable = game-time decision, Doubtful = week to week.
+   4. Nothing: "No timeline yet", no bar, and an IR player is left out of lineups for the rest of the year (as before). */
+const SEASON_OVER=/season[- ]ending|out for the (?:rest of the |remainder of the )?(?:\d{4} )?season|(?:miss|sidelined for|done for) the (?:rest|remainder) of the (?:\d{4} )?season|done for the (?:\d{4} )?(?:season|year)|won'?t (?:play|return) again this (?:season|year)|will not (?:play|return) again this (?:season|year)/i;
+const RET={m:{},rep:null,asked:false},RET_LS='tm-ret-v1';
+const RET_NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const RET_N='(\\d{1,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+const RET_RNG=RET_N+'(?:(?:\\s*[-\u2013\u2014]\\s*|[\\s-]+(?:to|or)[\\s-]+)'+RET_N+')?';
+const RET_MON=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const RET_RX={
+  fwd:new RegExp('\\b(?:(?:expected|likely|slated|set|projected|going|scheduled|expects|poised) to (?:miss|be out|be sidelined|sit out)|will (?:miss|be out|be sidelined|sit out)|could (?:miss|be out)|out|sidelined|shelved|miss|suspended|facing|faces|timeline (?:of|is)|timetable (?:of|is)|recovery (?:of|is)|absence of)\\s+(?:for\\s+)?(?:(?:at least|about|around|roughly|approximately|up to|the next|a minimum of|another)\\s+)*'+RET_RNG+'[\\s-](week|game)s?\\b','i'),
+  span:new RegExp('\\b'+RET_RNG+'[\\s-](week|game)[\\s-](?:absence|recovery|timeline|timetable|layoff|suspension|ban)\\b','i'),
+  week:/\b(?:return|returns|returning|back|activated|target(?:s|ing)?(?: a return)?)\b[^.;]{0,30}?\b(?:in|by|for|until) week (\d{1,2})\b/i,
+  month:new RegExp('\\b(?:(until|till|through)|(?:back|returns?|returning|return) (?:in|by)|not (?:be )?back before)\\s+(?:at least\\s+)?(?:(early|mid|late)[\\s-])?('+RET_MON.join('|')+')\\b','i'),
+  w2w:/\bweek[\s-]to[\s-]week\b/i,
+  ir:/\b(?:placed|put|placing|landed|lands|headed|heading|going|moved|shifted) (?:[\w.'\u2019-]+ ){0,4}(?:on|to) (?:injured reserve|ir\b|the pup|the reserve)|\bto injured reserve\b/i,
+  past:/(?:been|was|were|had|has|after|following)\s+(?:\w+\s+)?$/i};
+const retNum=s=>RET_NUM[String(s).toLowerCase()]||+s||0;
+/* the last moment of the current NFL week (Monday night), and the week any date falls in (weeks run Tuesday to Monday) */
+function retWeekEnd(){const c={};Object.values(KICK).forEach(x=>{if(x&&x[1]&&x[0]==='Sunday')c[x[1]]=(c[x[1]]||0)+1});const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+  let d=top&&WEEK===DATA.week?Date.parse(top+'T23:59:00')+864e5:NaN;
+  if(isNaN(d)){const n=new Date();n.setHours(23,59,0,0);n.setDate(n.getDate()+((8-n.getDay())%7));d=n.getTime()}return d}
+const retWkOf=ms=>WEEK+Math.ceil((ms-retWeekEnd())/6048e5-1e-6);
+/* the week he is back after missing n games starting in week w (a bye is not a missed game) */
+function retAfter(w,n,t){let x=w;while(n>0){if(BYE[t]!==x)n--;x++}return x}
+/* One piece of text about one player -> a timeline, or null. Never guesses: no clear words, no timeline. */
+function retParse(txt,at){const s=String(txt||'');if(!s||!at)return null;
+  if(SEASON_OVER.test(s))return {k:'season',at};
+  let m=RET_RX.week.exec(s);if(m&&+m[1]>=1&&+m[1]<=18)return {k:'week',w:+m[1],at};
+  m=RET_RX.fwd.exec(s);if(m&&!/^suspended/i.test(m[0])&&RET_RX.past.test(s.slice(Math.max(0,m.index-24),m.index)))m=null;
+  m=m||RET_RX.span.exec(s);
+  if(m){const a=retNum(m[1]),b=m[2]?retNum(m[2]):a;if(a>=1&&b>=a&&b<=26)return m[3].toLowerCase()==='game'?{k:'games',n:a,n2:b,at}:{k:'range',a:at+a*6048e5,b:at+b*6048e5,at}}
+  m=RET_RX.month.exec(s);
+  if(m){let mo=RET_MON.indexOf(m[3].toLowerCase());const d0=new Date(at);let y=d0.getFullYear();if(m[1]&&m[1].toLowerCase()==='through')mo++;if(mo>11){mo=0;y++}if(mo<d0.getMonth()-1)y++;
+    const day=({early:5,mid:15,late:24})[(m[2]||'').toLowerCase()]||1,t=new Date(y,mo,day,12).getTime();if(t>at)return {k:'range',a:t,b:t,at}}
+  if(RET_RX.w2w.test(s))return {k:'w2w',at};
+  if(RET_RX.ir.test(s))return {k:'ir',at};
+  return null}
+/* the sentences of a story that are about him: the headline names him (or the source filed it under him), and a sentence
+   that names a teammate or another injured player is skipped, so "with X out 4-6 weeks, Y takes over" is never pinned on Y */
+function retAbout(p,title,body,tagged,hurt){const last=norm(p.n).split(' ').pop(),has=s=>new RegExp('\\b'+last+'\\b').test(norm(s));
+  if(!tagged&&!has(title))return [];
+  const mates=[...new Set(POOL.filter(q=>q.t===p.t&&q.id!==p.id&&q.pos!=='DST').map(q=>norm(q.n).split(' ').pop()).concat(hurt||[]))].filter(x=>x&&x!==last&&x.length>2);
+  return [title,...String(body||'').replace(/([.!?])\s+/g,'$1\n').split('\n')].filter((s,i)=>s&&!mates.some(x=>new RegExp('\\b'+x+'\\b').test(norm(s)))&&(has(s)||i>0||tagged))}
+function retReps(){if(RET.rep)return RET.rep;try{RET.rep=JSON.parse(localStorage.getItem(RET_LS)||'null')}catch(e){}RET.rep=RET.rep||{};return RET.rep}
+function retFlush(){RET.m={}}
+/* Read every report we already have about players with a designation and keep the newest timeline for each.
+   Reports: the injury note, the stories loaded for the News tab and for the player card. */
+function retScan(){const R=retReps(),before=JSON.stringify(R),by={};
+  const add=(name,title,body,at,tagged)=>{if(!name||!at||isNaN(at))return;(by[norm(name)]=by[norm(name)]||[]).push({title:title||'',body:body||'',at,tagged})};
+  if(typeof TMN!=='undefined'&&TMN.art&&TMN.art.items)TMN.art.items.forEach(a=>add(a.n,a.title,a.desc,Date.parse(a.at||0),true));
+  if(typeof FEED!=='undefined'&&FEED&&FEED.news)FEED.news.forEach(a=>(a.athletes||[]).forEach(n=>add(n,a.title,a.desc,Date.parse(a.at||0),false)));
+  const hurt=POOL.filter(p=>stOf(p.id)).map(p=>norm(p.n).split(' ').pop());
+  POOL.forEach(p=>{const id=p.id,s=stOf(id);if(!s||s==='Q'||s==='D'){delete R[id];return}
+    const L=(by[norm(p.n)]||[]).slice();
+    if(typeof NEWS!=='undefined'&&NEWS[id]&&NEWS[id].items)NEWS[id].items.forEach(x=>L.push({title:x.title||'',body:x.summary||'',at:Date.parse(x.at||0),tagged:true}));
+    const n=NOTES[id];if(n&&n.note&&n.at)L.push({title:n.note,body:'',at:Date.parse(n.at),tagged:true});
+    let best=R[id]&&R[id].k!=='ir'?R[id]:null,ir=R[id]&&(R[id].k==='ir'?R[id]:R[id].ir?{k:'ir',at:R[id].ir}:null);
+    L.forEach(x=>{if(!x.at||isNaN(x.at)||x.at>Date.now()+864e5)return;
+      retAbout(p,x.title,x.body,x.tagged,hurt).some(sn=>{const r=retParse(sn,x.at);if(!r)return false;
+        if(r.k==='ir'){if(!ir||r.at>ir.at)ir=r}else if(!best||r.at>best.at)best=r;return true})});
+    if(best){if(ir)best.ir=ir.at;R[id]=best}else if(ir)R[id]=ir;else delete R[id]});
+  Object.keys(R).forEach(id=>{if(!byId[id])delete R[id]});
+  const after=JSON.stringify(R);if(after===before)return false;
+  try{localStorage.setItem(RET_LS,after)}catch(e){}retFlush();return true}
+/* a scan after new stories arrive: if anyone's return week moved, everything that reads it is redrawn */
+function retRescan(){if(!retScan())return;VER++;if(typeof render==='function'&&['team','trade','season'].includes(tab))render();
+  if(openId&&$('card-ret'))$('card-ret').outerHTML=retHtml(openId)}
+/* the feed's own return data for a player on IR / PUP / suspended (the note must agree that he is out) */
+function retFeed(id){const n=NOTES[id];if(!n)return null;const es=ESPN_ST(n.st);if(!(es==='O'||LONG_OUT.includes(es)))return null;
+  const at=n.at?Date.parse(n.at):Date.now();
+  if(n.se||SEASON_OVER.test(n.note||''))return {k:'season',at};
+  const t=n.ret?Date.parse(n.ret+(/T/.test(n.ret)?'':'T12:00:00')):NaN;
+  if(n.fs==='IR-R')return {k:'soon',t:isNaN(t)?null:t,at};
+  return isNaN(t)?null:{k:'range',a:t,b:t,at}}
+function retCalc(id){const s=stOf(id);if(!s)return null;const p=byId[id],long=LONG_OUT.includes(s),t=p.t,last=Math.max(...poWeeks());
+  const log=(typeof G!=='undefined'&&G[id]&&G[id].log)||[];let missed=0,start=null,played=null;
+  for(let i=log.length-1;i>=0;i--){const x=log[i];if(x.bye)continue;if(x.dnp){missed++;start=x.w}else{played=x.w;break}}
+  const o={id,s,body:p.inj&&!/not injury related/i.test(p.inj)?p.inj:'',missed,start,kind:'none',R:long?Infinity:WEEK,lo:null,hi:null,conf:null,at:null};
+  if(s==='Q'||s==='D'){o.kind=s==='Q'?'gtd':'w2w';o.conf='est';return o}
+  if(start==null)start=o.start=WEEK;
+  const bump=w=>{while(BYE[t]===w)w++;return w};
+  /* 1. the feed, 2. the newest report */
+  const espn=(STATUS.src||statusSrc())==='espn',feed=long?retFeed(id):null,rep=retReps()[id];
+  /* a report filed before his last game is about an older injury */
+  const fresh=r=>r&&r.k!=='ir'&&(played==null||retWkOf(r.at)>=played);
+  let r=espn&&feed?feed:null;
+  if(!r){const c=[!espn&&feed?feed:null,fresh(rep)?rep:null].filter(Boolean).sort((a,b)=>b.at-a.at);r=c[0]||null}
+  const use=(lo,hi,kind)=>{lo=bump(Math.max(WEEK+1,lo));hi=bump(Math.max(lo,hi));o.kind=kind||(hi>lo?'range':'week');o.lo=lo;o.hi=hi;o.R=bump(Math.ceil((lo+hi)/2));o.conf='rep';o.at=r.at};
+  if(r){
+    if(r.k==='season'){o.kind='season';o.R=Infinity;o.conf='rep';o.at=r.at;return o}
+    if(r.k==='soon'){const w=r.t?retWkOf(r.t):WEEK;o.kind='soon';o.lo=o.hi=o.R=bump(Math.max(WEEK+1,w));o.conf='rep';o.at=r.at;o.soon=!(r.t&&w>WEEK);return o}
+    if(r.k==='week'&&r.w>=WEEK){use(r.w,r.w);return o}
+    if(r.k==='range'){const hi=retWkOf(r.b);if(hi>=WEEK||(long&&r===feed)){use(retWkOf(r.a),hi);return o}}
+    if(r.k==='games'){const w0=retWkOf(r.at),hi=retAfter(w0,r.n2,t);if(hi>=WEEK){use(retAfter(w0,r.n,t),hi);return o}}
+    if(r.k==='w2w'&&s==='O'){o.kind='w2w';o.R=bump(WEEK+1);o.conf='rep';o.at=r.at;return o}}
+  /* 3. our own rules, marked as an estimate */
+  if(s==='O'){o.kind='week';o.lo=o.hi=o.R=bump(WEEK+1);o.conf='est';o.rule=true;return o}
+  if(s==='IR'||s==='PUP'){
+    /* placed on IR: the day the feed moved him there, else a report of it, else the first game he missed */
+    const lg=LIVE&&Array.isArray(LIVE.injLog)?LIVE.injLog.filter(x=>x[0]===(STATUS.src||statusSrc())&&x[4]===s&&norm(x[1])===norm(p.n)).pop():null;
+    const irAt=lg?lg[6]:rep&&(rep.k==='ir'?rep.at:rep.ir)||null;
+    const first=missed>0?Math.min(start,irAt?retWkOf(irAt):start):irAt&&(played==null||retWkOf(irAt)>=played)?retWkOf(irAt):null;
+    if(first!=null){const w=bump(retAfter(first,4,t));if(w>WEEK){o.kind='min';o.lo=o.hi=o.R=w;o.conf='est';o.start=Math.min(start,first);return o}}}
+  return o}
+function retInfo(id){if(!(id in RET.m))RET.m[id]=retCalc(id);return RET.m[id]}
+/* IR / PUP / suspended players coming back this fantasy season, and the week. Kept for the waiver wire and Available lists. */
 function irReturn(id){if(!LONG_OUT.includes(stOf(id)))return {back:true,wk:WEEK};
-  const n=NOTES[id],last=Math.max(...poWeeks());
-  if(n&&(n.se||SEASON_OVER.test(n.note||'')))return {back:false,wk:null};
-  const t=n&&n.ret?Date.parse(n.ret):NaN,wk=isNaN(t)?null:WEEK+Math.max(0,Math.ceil((t-Date.now())/6048e5));
-  if(n&&n.fs==='IR-R')return {back:true,wk:wk&&wk<=last?wk:WEEK};
-  return wk!=null&&wk<=last?{back:true,wk}:{back:false,wk:null}}
+  const r=retInfo(id),last=Math.max(...poWeeks());
+  if(r.kind==='soon')return {back:true,wk:r.soon||r.R>last?WEEK:r.R};
+  return isFinite(r.R)&&r.R<=last?{back:true,wk:r.R}:{back:false,wk:null}}
 const irBack=id=>irReturn(id).back;
+/* ---- what the card and the tags say ---- */
+const RET_ST={Q:'Questionable',D:'Doubtful',O:'Out',IR:'IR',PUP:'PUP list',SUS:'Suspended'};
+const retWks=(a,b)=>a===b?`${a} more week${a===1?'':'s'}`:`${a}\u2013${b} more weeks`;
+const retDay=ms=>new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+function retHead(r){const a=r.lo-WEEK,b=r.hi-WEEK;
+  return r.kind==='season'?'Out for the season':r.kind==='gtd'?'Game-time decision':r.kind==='w2w'?'Week to week':r.kind==='soon'&&r.soon?'Could return any week'
+    :r.kind==='week'||r.kind==='soon'?`Expected back Week ${r.R}`:r.kind==='range'?`Out ${retWks(a,b)}`:r.kind==='min'?`Out at least ${retWks(a,a)}`:'No timeline yet'}
+/* the one-line fantasy note, from the league's real playoff weeks */
+function retNote(r){if(!['season','week','range','min','soon'].includes(r.kind)||(S&&S.noLeague))return '';
+  const po=poWeeks(),reg=po[0]-1,last=Math.max(...po),R=r.R,inPo=WEEK>reg,soft=r.kind==='min'?' at the earliest':'';
+  if(WEEK>last)return '';
+  if(!isFinite(R))return inPo?'Misses the rest of your playoffs.':'Misses the rest of the fantasy season, playoffs included.';
+  if(R>last)return `Not back before your league's season ends (Week ${last}).`;
+  if(inPo)return `Back for Week ${R} of your playoffs${soft}.`;
+  if(R<=reg){const n=reg-R+1;return `Back with ${n} regular-season game${n===1?'':'s'} left before your playoffs (Week ${po[0]})${soft}.`}
+  if(R===po[0])return `Misses the rest of the fantasy regular season. Back for your playoffs (Week ${R})${soft}.`;
+  return `Misses the start of your playoffs. Back Week ${R}${soft}.`}
+const retConf=r=>!r.conf?'':r.conf==='rep'?`<span class="ret-conf rep" title="From a report or an official timeline">Reported${r.at?' \u00b7 '+retDay(r.at):''}</span>`:`<span class="ret-conf est" title="${r.kind==='min'?'Our estimate: a player on injured reserve must miss at least four games':r.kind==='week'?'Our estimate: nothing reported yet, so we assume he is back next week':'Our estimate from his designation. Nothing has been reported on a timeline'}">Estimate</span>`;
+/* progress from the first game he missed to the week he is expected back, with a marker at this week. No estimate, no bar. */
+function retBar(r){if(!['week','range','min','soon'].includes(r.kind)||r.soon||!isFinite(r.R)||r.start==null)return '';
+  const a=Math.min(r.start,WEEK),b=Math.max(r.hi,r.R),n=b-a;if(n<1)return '';
+  const x=w=>Math.max(0,Math.min(100,(w-a)/n*100)),now=x(WEEK);
+  return `<div class="ret-bar" role="img" aria-label="Out since Week ${a}. This is Week ${WEEK}. ${r.kind==='range'?`Expected back between Week ${r.lo} and Week ${r.hi}`:r.kind==='min'?`Back Week ${r.R} at the earliest`:`Expected back Week ${r.R}`}.">
+    <div class="ret-track"><i class="ret-fill" style="width:${now}%"></i>${r.kind==='range'?`<i class="ret-band" style="left:${x(r.lo)}%;right:0"></i>`:''}<i class="ret-now" style="left:${now}%"></i></div>
+    <div class="ret-ax"><span${a<WEEK?'':' class="ret-ax-now"'}>${a<WEEK?`Out since Wk ${a}`:`Now \u00b7 Wk ${WEEK}`}</span>${a<WEEK?`<span class="ret-ax-now">Now \u00b7 Wk ${WEEK}</span>`:''}<span>${r.kind==='range'?`Back Wk ${r.lo}\u2013${r.hi}`:r.kind==='min'?`Wk ${r.R} earliest`:`Back Wk ${r.R}`}</span></div></div>`}
+/* the Return outlook block on the player card (only for players with a designation) */
+function retHtml(id){const r=retInfo(id);if(!r)return '';const n=NOTES[id],left=isFinite(r.R)&&['week','range','min'].includes(r.kind);
+  const kv=[r.missed?`<span><b>${r.missed}</b> game${r.missed===1?'':'s'} missed so far</span>`:'',
+    left?`<span><b>${r.kind==='range'?(r.lo-WEEK===r.hi-WEEK?r.lo-WEEK:`${r.lo-WEEK}\u2013${r.hi-WEEK}`):r.R-WEEK}${r.kind==='min'?'+':''}</b> week${r.hi-WEEK===1&&r.kind!=='min'?'':'s'} left, this week included</span>`:''].filter(Boolean).join('');
+  const note=retNote(r),said=n&&n.note&&n.st!=='Active'?String(n.note).replace(/,\s[^,.]+\s(?:reports?|tweets?|says?|said|writes?|notes?)\.\s*$/i,'.'):'';
+  const sub=r.kind==='gtd'?'Expect him to play, with some risk. Check again before kickoff.':r.kind==='w2w'&&r.s==='D'?'Unlikely to play this week. No timeline beyond that yet.':r.kind==='none'?(r.s==='SUS'?'No word yet on how long he is suspended.':'Nothing reported yet on when he returns.'):'';
+  return `<div class="ret ret-${r.s}" id="card-ret"><div class="ret-top"><span class="lab2">Return outlook</span>${retConf(r)}</div>
+    <b class="ret-head">${retHead(r)}</b>
+    <span class="ret-st"><span class="st st-${r.s}">${r.s}</span>${RET_ST[r.s]}${r.body?' \u00b7 '+esc(r.body):''}</span>
+    ${sub?`<span class="note">${sub}</span>`:''}${retBar(r)}${kv?`<div class="ret-kv">${kv}</div>`:''}
+    ${note?`<p class="ret-note">${note}</p>`:''}
+    ${said?`<span class="note ret-said">${esc(said)} <em>(${retDay(Date.parse(n.at))})</em></span>`:''}</div>`}
+/* the small tag next to an injured player: only when there is a real timeline to show. Clicking opens his card at the outlook. */
+function retTagTxt(id){const s=stOf(id);if(!s||s==='Q')return '';const r=retInfo(id);if(!r||r.rule)return '';
+  return r.kind==='season'?'Season':r.kind==='soon'&&r.soon?'Back soon':r.kind==='week'||r.kind==='soon'?`Back Wk ${r.R}`
+    :r.kind==='range'?`Out ${r.lo-WEEK===r.hi-WEEK?r.lo-WEEK:`${r.lo-WEEK}\u2013${r.hi-WEEK}`} wk${r.hi-WEEK===1?'':'s'}`:r.kind==='min'?`Out ${r.lo-WEEK}+ wks`:''}
+function retTag(id,el,short){let t=retTagTxt(id);if(!t)return '';if(short)t=t.replace(/^(?:Back|Out) /,'');const r=retInfo(id),tip=`${esc(byId[id].n)}: ${retHead(r).toLowerCase()} (${r.conf==='rep'?'reported'+(r.at?' '+retDay(r.at):''):'our estimate'}). Open his return outlook.`;
+  return el==='span'?`<span class="rtag rtag-${r.s}" data-ret="${id}" title="${tip}">${t}</span>`:`<button type="button" class="rtag rtag-${r.s}" data-ret="${id}" title="${tip}">${t}</button>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ret]');if(!b)return;e.preventDefault();e.stopPropagation();
+  openCard(b.dataset.ret);const el=$('card-ret');if(el){el.scrollIntoView({block:'nearest'});el.classList.add('ret-flash');setTimeout(()=>el.classList.remove('ret-flash'),1600)}},true);
 /* share of the weeks left, playoffs included, he should play */
 function backShare(id){if(!LONG_OUT.includes(stOf(id)))return 1;const r=irReturn(id);if(!r.back)return 0;if(r.wk==null)return .5;
   const last=Math.max(...poWeeks());return Math.max(0,Math.min(1,(last-r.wk+1)/Math.max(1,last-WEEK+1)))}
@@ -438,7 +590,9 @@ function statusFromCache(){try{const c=JSON.parse(localStorage.getItem(STATUS_LS
 function liveStatus(){if(!LIVE)return;const r=statusMap(statusSrc())||(statusSrc()==='espn'?statusMap('sleeper'):null);
   if(r){statusApply(r.m);STATUS={src:r.src,live:true,at:Date.now()};
     try{const hurt={};Object.entries(r.m).forEach(([id,x])=>{if(x[0])hurt[id]=x});localStorage.setItem(STATUS_LS,JSON.stringify({src:r.src,at:Date.now(),m:hurt}))}catch(e){}}
-  liveOdds();liveNotes()}
+  liveOdds();liveNotes();retFlush();retScan();
+  /* stories about your injured players carry the timelines: load them once without waiting for the News tab */
+  if(!RET.asked&&typeof tmnLoadArt==='function'&&typeof tmnLite==='function'&&!tmnLite()&&(typeof USER==='undefined'||USER)&&S&&S.teams&&myTeam()&&myTeam().players.some(isOut)){RET.asked=true;try{tmnLoadArt(tmnLeagues())}catch(e){}}}
 /* current betting lines (DraftKings via ESPN) replace the morning's lines until each game kicks off */
 function liveOdds(){if(!LIVE||LIVE.week!==WEEK)return;const gs=Object.entries(LIVE.games||{}).filter(([,g])=>g.implied!=null);if(!gs.length)return;
   if(VEGAS_WK!==WEEK){Object.keys(VEGAS).forEach(k=>delete VEGAS[k]);VEGAS_WK=WEEK}
@@ -688,9 +842,9 @@ const PO_WT=1.75;
 const poWeeks=()=>{const r=(S.real&&S.real.regWeeks)||14;return [r+1,r+2,r+3].filter(w=>w<=18)};
 const tmWeeks=()=>{const out=[];for(let w=WEEK;w<=Math.max(...poWeeks());w++)out.push(w);return out};
 const wkWt=w=>poWeeks().includes(w)?PO_WT:1;
-/* first week a player can play. Ruled out: next week. IR / PUP / suspended: the week irReturn() expects him back (never this week);
-   season-ending, or no return data: Infinity, out for the season */
-function retWeek(id){const s=stOf(id);if(s==='O')return WEEK+1;if(!LONG_OUT.includes(s))return WEEK;const r=irReturn(id);return r.back?Math.max(WEEK+1,r.wk==null?WEEK+1:r.wk):Infinity}
+/* first week a player can play, straight from retInfo() (the same answer his card shows). Ruled out, IR, PUP or suspended:
+   never this week. Season-ending, or an IR player with no timeline at all: Infinity, out for the season */
+function retWeek(id){const s=stOf(id);if(s!=='O'&&!LONG_OUT.includes(s))return WEEK;const r=retInfo(id);return r?r.R:WEEK}
 /* can he be in a lineup in week w: not on bye, and back from injury or suspension. Doubtful players stay available (the sim discounts them) */
 function availIn(id,w){const p=byId[id];return !!p&&BYE[p.t]!==w&&w>=retWeek(id)}
 function playChance(id,w){if(!availIn(id,w))return 0;const r=retWeek(id),s=stOf(id);if(w===WEEK){if(s==='Q')return .8;if(s==='D')return .3}return w===r&&r>WEEK?.85:.96}
@@ -1001,7 +1155,7 @@ function renderIR(me,IRS){const el=$('ir-card');if(!el)return;const n=irSlots();
   el.hidden=!(n>0&&(IRS.ir.length||IRS.cand.length));if(el.hidden){el.innerHTML='';return}
   const app=irApp();
   const row=id=>{const p=byId[id],s=stOf(id),stale=IRS.stale.includes(id);
-    return `<div class="lrow ir-row${stale?' stale':''}" data-open="${id}"><span class="slot">IR</span><div class="pl">${av(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${id}">${esc(p.n)}</button>${stHtml(id)}</span><span class="psub">${p.pos}${V.posRank[id]} · ${p.t} · ${stale?`<b class="ir-warn">Healthy again. Activate him in ${esc(app)}.</b>`:esc(s?ST_LABEL[s]:'No designation')}</span></div></div><span></span></div>`};
+    return `<div class="lrow ir-row${stale?' stale':''}" data-open="${id}"><span class="slot">IR</span><div class="pl">${av(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${id}">${esc(p.n)}</button>${stHtml(id)}${retTag(id)}</span><span class="psub">${p.pos}${V.posRank[id]} · ${p.t} · ${stale?`<b class="ir-warn">Healthy again. Activate him in ${esc(app)}.</b>`:esc(s?ST_LABEL[s]:'No designation')}</span></div></div><span></span></div>`};
   const open=Array.from({length:IRS.open},()=>`<div class="lrow ir-open" style="cursor:default"><span class="slot">IR</span><span class="empty">${IRS.cand.length?`Open. ${esc(byId[IRS.cand[0]].n)} can go here in ${esc(app)}.`:'Open slot'}</span><span></span></div>`).join('');
   el.innerHTML=`<div class="card-h"><h2>Injured reserve</h2><span class="note">${IRS.ir.length} of ${n} slot${n===1?'':'s'} used</span></div>${IRS.ir.map(row).join('')}${open}
 `}
@@ -1050,7 +1204,7 @@ function renderTeam(){
    <div class="tile"><div class="lab">Playoff odds</div><div class="val">${sim?pct(sim[S.me].playoff):'-'}</div><div class="sub">Record ${recTxt(S.me)} · power rank #${mine.rank}</div></div>
    <div class="tile"><div class="lab">Weakest spot</div><div class="val">${weak}</div><div class="sub">${sgn(mine.rel[weak])} pts/wk vs. league average</div></div>
    <div class="tile"><div class="lab">Byes and alerts</div><div class="val">${byes}<span class="muted" style="font-size:20px"> / ${tags}</span></div><div class="sub">Players on bye · buy/sell alerts</div></div>`;
-  const row=(label,p,i)=>p?`<div class="lrow${flag.has(i)?' lu-flag':''}" data-open="${p.id}"><span class="slot">${label}</span><div class="pl">${avInj(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${p.id}">${esc(p.n)}</button>${tagHtml(p.id,label!=='BN')}${irPill(p.id,IRS)}</span><span class="psub">${p.pos}${V.posRank[p.id]} · ${liveOf(p.id)?liveTxt(p.id)+(liveOf(p.id).state==='post'?'':' live'):oppHtml(p.id)}</span></div></div>${lprojHtml(p.id)}</div>`
+  const row=(label,p,i)=>p?`<div class="lrow${flag.has(i)?' lu-flag':''}" data-open="${p.id}"><span class="slot">${label}</span><div class="pl">${avInj(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${p.id}">${esc(p.n)}</button>${tagHtml(p.id,label!=='BN')}${retTag(p.id)}${irPill(p.id,IRS)}</span><span class="psub">${p.pos}${V.posRank[p.id]} · ${liveOf(p.id)?liveTxt(p.id)+(liveOf(p.id).state==='post'?'':' live'):oppHtml(p.id)}</span></div></div>${lprojHtml(p.id)}</div>`
     :`<div class="lrow${flag.has(i)?' lu-flag':''}" style="cursor:default"><span class="slot">${label}</span><span class="empty">Empty. Add a player who fits this slot.</span><span></span></div>`;
   $('lineup').innerHTML=LU.slots.map((s,i)=>row(s.label,s.p,i)).join('');
   const lb=$('lu-alert');if(lb){lb.hidden=!LA.length;lb.innerHTML=LA.map(a=>`<p class="lu-a" role="status"><i aria-hidden="true">!</i><span>${esc(a.msg)}</span></p>`).join('')}
@@ -1386,7 +1540,7 @@ function renderTrade(){
   const shown=ros.filter(inPos);
   $('give-chips').innerHTML=!ros.length?'<p class="empty">Add players to your team first.</p>'
     :shown.map(p=>{const on=TD.give.includes(p.id);
-      return `<button type="button" class="ros-row${on?' on':''}" data-give="${p.id}" aria-pressed="${on}" title="${esc(p.n)}: ${on?'remove from the deal':'add to the deal'}">${av(p,'sm')}<span class="ros-who"><b><span class="ros-full">${esc(p.n)}</span><span class="ros-short">${esc(shortName(p.n))}</span></b><small>${p.pos}${V.posRank[p.id]||''} · ${esc(p.t)}${irOf(me).includes(p.id)?' · <b class="ir-mark">IR</b>':''}<span class="ros-sp"> · ${f1(V.pts[p.id])}</span></small></span><span class="ros-pts num">${f1(V.pts[p.id])}</span><span class="ros-ck" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`}).join('')||'<p class="empty ros-none">No players at this position.</p>';
+      return `<button type="button" class="ros-row${on?' on':''}" data-give="${p.id}" aria-pressed="${on}" title="${esc(p.n)}: ${on?'remove from the deal':'add to the deal'}">${av(p,'sm')}<span class="ros-who"><b><span class="ros-full">${esc(p.n)}</span><span class="ros-short">${esc(shortName(p.n))}</span></b><small>${p.pos}${V.posRank[p.id]||''} · ${esc(p.t)}${irOf(me).includes(p.id)?' · <b class="ir-mark">IR</b>':''}${retTag(p.id,'span',1)}<span class="ros-sp"> · ${f1(V.pts[p.id])}</span></small></span><span class="ros-pts num">${f1(V.pts[p.id])}</span><span class="ros-ck" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`}).join('')||'<p class="empty ros-none">No players at this position.</p>';
   TD.fresh=null;
   const partner=TD.get.length?teamById(OWN[TD.get[0]]):null;
   $('get-hint').textContent=partner?`Trading with ${partner.name}`:'';
@@ -1436,7 +1590,7 @@ function renderRating(partner){
   /* received players who can't play in some or all of the rated weeks (IR, PUP, suspended, ruled out) */
   const Wr=e.you.rows.map(r=>r.w),wLast=Math.max(...Wr),why={IR:'on IR',PUP:'on the PUP list',SUS:'suspended',O:'ruled out'};
   const outNote=Wr.length?TD.get.filter(id=>retWeek(id)>Wr[0]).map(id=>{const r=retWeek(id),n=esc(byId[id].n),w=why[stOf(id)]||'out';
-    return r>wLast?`${n} is ${w} and not expected back this season, so he never makes your lineup.`:`${n} is ${w} and counts from Week ${r}, his expected return.`}).map(t=>`<p class="note rt-note rt-out">${t}</p>`).join(''):'';
+    return r>wLast?(retInfo(id).kind==='none'?`${n} is ${w} with no return timeline yet, so he isn't counted in your lineup.`:`${n} is ${w} and not expected back this season, so he never makes your lineup.`):`${n} is ${w} and counts from Week ${r}, his expected return.`}).map(t=>`<p class="note rt-note rt-out">${t}</p>`).join(''):'';
   el.innerHTML=`<div class="card-h"><h2>Trade rating</h2><div class="seg"><button data-rmode="hm" aria-pressed="${hm}">Trade Score</button><button data-rmode="pw" aria-pressed="${!hm}">Points per week</button></div></div>
    ${balanceHtml(fr,partner.name,false)}
    <div class="gcards">${hm?gcard('Your grade',gcls(e.gYou),e.gYou,`${sgn(e.youNet)} score`,esc(MODE_TXT[e.mode]).split(':')[0],true)+gcard(esc(partner.name),gcls(e.gThem),e.gThem,`${sgn(e.themNet)} score`,e.thProf?esc(PROF_TXT[e.thProf.standing]):'',false)
@@ -1721,7 +1875,7 @@ function renderMatchup(){const el=$('matchup');const oid=oppOf(S.me,WEEK);
   const gsOf=s=>s&&s.p?getGameState(s.p.id):'',cnt=slots=>{const c={live:0,upcoming:0,final:0};slots.forEach(s=>{const k=gsOf(s);if(k)c[k]++});return `${c.live} playing · ${c.upcoming} left · ${c.final} done`};
   const prev=MU_GS||{},seen={};
   const nSlots=A.lu.slots.length,rows=A.lu.slots.map((x,i)=>{const o=Bm.lu.slots[i],a=x.p?f(x.p.id):0,b=o&&o.p?f(o.p.id):0,ga=gsOf(x),gb=gsOf(o);
-    const sub=id=>liveOf(id)?`${byId[id].pos} · ${liveTxt(id)} ${f1(liveOf(id).pts)} pts`:getGameState(id)==='live'?`${byId[id].pos} · <span class="live-tag in">Live</span>`:`${byId[id].pos} · ${oppHtml(id)}`;
+    const sub=id=>liveOf(id)?`${byId[id].pos} · ${liveTxt(id)} ${f1(liveOf(id).pts)} pts`:getGameState(id)==='live'?`${byId[id].pos} · <span class="live-tag in">Live</span>`:`${byId[id].pos} · ${oppHtml(id)}${retTag(id)}`;
     /* a row whose state changed since the last refresh starts in its old colors and fades to the new ones */
     const k=`${x.p?x.p.id:'-'}|${o&&o.p?o.p.id:'-'}`,was=prev[k];seen[k]=[ga,gb];const from=(was&&(was[0]!==ga||was[1]!==gb))?` data-gs-to="${ga||'none'} ${gb||'none'}"`:'';
     const ca=was&&was[0]!==ga?was[0]:ga,cb=was&&was[1]!==gb?was[1]:gb;
@@ -1968,6 +2122,7 @@ function openCard(id){if(openId!==id)delete SORTS['log-table'];openId=id;const p
    <div class="mbody">
     <div class="mstats"><div><b>#${V.rank[id]}</b><span>Overall</span></div><div><b>${p.pos}${V.posRank[id]}</b><span>Position</span></div><div><b>${(x=>x.k==='bye'?'—':f1(x.v))(nextWk(id))}</b><span>${wkLab(nextWk(id))}</span></div><div><b>${f1(g.season)}</b><span>Avg pts</span></div><div><b>${f1(g.last3)}</b><span>Last 3</span></div></div>${sparkHtml(g)}
     ${muBanner(p,g)}
+    ${retHtml(id)}
     ${outlookHtml(p,g)}
     ${g.buy?`<div class="callout buy"><b>Why buy him</b><ul class="reasons">${g.buy.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
     ${g.tag==='sell'?`<div class="callout sell"><b>Sell high.</b> ${g.sellWhy?esc(g.sellWhy)+' Good time to trade him.':`He's scoring ${f1(g.last3)} a game lately, well above his ${f1(V.pts[id])} projection, without getting more work. Good time to trade him.`}</div>`:''}
@@ -1980,7 +2135,7 @@ function openCard(id){if(openId!==id)delete SORTS['log-table'];openId=id;const p
       <p class="note" style="margin:6px 0 0">Through Week ${PLAYED} · updated ${new Date(DATA.asOf+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</p></div>
     <div class="msec" id="card-hl">${cardHighlights(id)}</div>
     <div class="msec"><h4>Scouting report</h4><div class="scout-grid">
-      <div><span class="lab2">Status</span>${stOf(id)?`<b>${ST_LABEL[stOf(id)]}</b>${p.inj?`<span class="note">${esc(p.inj)}</span>`:''}`:'<b>No injury designation</b>'}<span class="note">${S.custom?'From your imported data':`From the Week ${DATA.injWeek} injury report`}</span>${NOTES[id]&&NOTES[id].note&&NOTES[id].st!=='Active'?`<span class="note">${esc(NOTES[id].note)} <em>(${new Date(NOTES[id].at).toLocaleDateString([],{month:'short',day:'numeric'})})</em></span>`:''}</div>
+      ${stOf(id)?'':`<div><span class="lab2">Status</span><b>No injury designation</b><span class="note">${S.custom?'From your imported data':`From the Week ${DATA.injWeek} injury report`}</span></div>`}
       <div><span class="lab2">Injury history</span><b>Played ${games.length} of ${teamGames} team games</b><span class="note">${games.length<teamGames?`Missed ${teamGames-games.length} this season`:'Has not missed a game this season'}</span></div>
       <div><span class="lab2">Next 4 games</span><div class="chips">${schedOf(p.t,WEEK,WEEK+3).map(x=>x.g?`<span class="drk ${defRank(x.g.opp,p.pos)>=24?'easy':defRank(x.g.opp,p.pos)<=8?'hard':''}">${x.g.home?'vs':'at'} ${x.g.opp} · ${ord(defRank(x.g.opp,p.pos))}</span>`:'<span class="drk">Bye</span>').join('')}</div><span class="note">Defense rank against ${p.pos}s</span></div>
       <div><span class="lab2">Role trend</span><b>${roleTxt(p,g)}</b><span class="note">${p.pos==='K'?'Field goal chances':p.pos==='DST'?'Lower is better':g.ur>=1.12?'Usage is rising':g.ur<=.88?'Usage is falling':'Usage is steady'}</span></div>
@@ -2927,7 +3082,7 @@ async function loadNews(id){const p=byId[id];if(!p||p.pos==='DST')return;const c
   const paint=()=>{if(openId===id){const el=$('card-news');if(el)el.innerHTML=newsHtml(id)}};
   if(typeof tmIsPro==='function'&&!tmIsPro()){NEWS[id]={locked:true,at:Date.now()};paint();return}
   NEWS[id]={loading:true};paint();
-  try{const r=await tmFetch(`/api/news?name=${encodeURIComponent(p.n)}&team=${encodeURIComponent(p.t||'')}&pos=${encodeURIComponent(p.pos)}`);if(!r.ok)throw new Error(r.status);const j=await r.json();NEWS[id]={items:j.items||[],ai:j.ai,at:Date.now()}}
+  try{const r=await tmFetch(`/api/news?name=${encodeURIComponent(p.n)}&team=${encodeURIComponent(p.t||'')}&pos=${encodeURIComponent(p.pos)}`);if(!r.ok)throw new Error(r.status);const j=await r.json();NEWS[id]={items:j.items||[],ai:j.ai,at:Date.now()};retRescan()}
   catch(e){NEWS[id]={error:true,at:Date.now()}}paint()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-news-retry]');if(b){delete NEWS[b.dataset.newsRetry];loadNews(b.dataset.newsRetry)}});
 
