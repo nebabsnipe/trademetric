@@ -620,7 +620,8 @@
   function params() {
     var q = new URLSearchParams(location.search), m = location.pathname.match(/\/recap\/(\d+)(?:\/(\d{4}))?/);
     var now = new Date(), season = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-    return { league: q.get('league') || (m && m[1]) || '', year: +(q.get('year') || (m && m[2]) || season), dev: q.get('dev'), sample: q.has('sample') };
+    var src = q.get('src');
+    return { league: q.get('league') || (m && m[1]) || '', year: +(q.get('year') || (m && m[2]) || season), src: src === 'espn' || src === 'sleeper' ? src : '', dev: q.get('dev'), sample: q.has('sample') };
   }
   function espnCreds() { try { var c = JSON.parse(localStorage.getItem('tm-espn-login') || 'null'); return c && c.s2 && c.swid ? c : null; } catch (e) { return null; } }
 
@@ -639,7 +640,7 @@
     if (p.dev && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       window.process = window.process || { env: {} };
       var mod = await import('/api/_recap.js');
-      return mod.buildRecap({ league: p.league, year: p.year, teamId: +p.dev });
+      return p.src === 'sleeper' ? mod.buildSleeperRecap({ league: p.league, year: p.year, rosterId: +p.dev }) : mod.buildRecap({ league: p.league, year: p.year, teamId: +p.dev });
     }
     var sb;
     try { var lib = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'); sb = lib.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' } }); }
@@ -647,15 +648,19 @@
     var ses = (await sb.auth.getSession()).data.session;
     if (!ses) throw { code: 'sign_in' };
     UID = ses.user && ses.user.id || '';
-    if (!p.league) { // no league in the address: use the signed-in user's current ESPN league
+    if (!p.league) { // no league in the address: the signed-in user's league on screen, else a saved one (ESPN first, then Sleeper)
       var row = (await sb.from('user_state').select('state').maybeSingle()).data;
       var S = row && row.state, src = S && S.real && S.real.src;
-      if (src && src.type === 'espn') p.league = src.league;
-      else { var e2 = ((S && S.leagues) || []).find(function (x) { return /^espn:/.test(x.key); }); if (e2) p.league = e2.key.slice(5); }
+      if (src && (src.type === 'espn' || src.type === 'sleeper') && src.league) { p.league = String(src.league); p.src = src.type; }
+      else {
+        var ls = (S && S.leagues) || [];
+        var e2 = ls.find(function (x) { return /^espn:/.test(x.key); }) || ls.find(function (x) { return /^sleeper:/.test(x.key); });
+        if (e2) { p.league = e2.key.split(':')[1]; p.src = e2.key.split(':')[0]; }
+      }
       if (!p.league) throw { code: src ? 'unsupported' : 'no_league' };
     }
-    var creds = espnCreds();
-    var r = await fetch('/api/recap?league=' + encodeURIComponent(p.league) + '&year=' + p.year, {
+    var creds = p.src === 'sleeper' ? null : espnCreds();   // ESPN login codes only ever go with an ESPN league
+    var r = await fetch('/api/recap?league=' + encodeURIComponent(p.league) + '&year=' + p.year + (p.src ? '&src=' + p.src : ''), {
       method: creds ? 'POST' : 'GET',
       headers: Object.assign({ Authorization: 'Bearer ' + ses.access_token }, creds ? { 'content-type': 'application/json' } : {}),
       body: creds ? JSON.stringify({ s2: creds.s2, swid: creds.swid }) : undefined
@@ -758,7 +763,7 @@
     if (c === 'sign_in') gate('Sign in to see your recap', 'Your Season Recap is private to your account.', '/#signin', 'Sign in');
     else if (c === 'not_owner') gate('Not your recap', 'This recap belongs to another account. Sign in with the account that imported this league.', '/', 'Back to TradeMetric');
     else if (c === 'private') gate('Private league', 'Import this league on TradeMetric with your ESPN codes on this device, then open your recap again.', '/#welcome', 'Import league');
-    else if (c === 'unsupported') gate('ESPN leagues only, for now', 'Season Recap works with ESPN leagues. More platforms are coming.', '/', 'Back to TradeMetric');
+    else if (c === 'unsupported') gate('ESPN and Sleeper leagues only, for now', 'Season Recap works with ESPN and Sleeper leagues. More platforms are coming.', '/', 'Back to TradeMetric');
     else if (c === 'no_league') gate('No league yet', 'Import your league on TradeMetric, then come back for your recap.', '/#welcome', 'Import league');
     else if (c === 'not_found' || c === 'team_not_found') gate('League not found', "We couldn't find that league for this season.", '/', 'Back to TradeMetric');
     else gate("Couldn't load your recap", 'Something went wrong on our side. Try again in a minute.', location.href, 'Try again');

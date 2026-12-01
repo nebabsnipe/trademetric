@@ -1,4 +1,5 @@
-// Season Recap data: GET /api/recap?league=<id>&year=<yyyy>  (answered through api/draft.js; see vercel.json)
+// Season Recap data: GET /api/recap?league=<id>&year=<yyyy>[&src=espn|sleeper]  (answered through api/draft.js; see vercel.json)
+// ESPN and Sleeper leagues. Without src, the league is looked up among the user's ESPN leagues, then their Sleeper ones.
 // Owner-only. The caller sends their TradeMetric sign-in token (Authorization: Bearer ...).
 // We read their own saved state (row-level security means only they can) to confirm the
 // league is theirs and which team is theirs. Private ESPN leagues: POST the same URL with
@@ -142,9 +143,6 @@ export async function buildRecap({ league, year, teamId, creds }) {
       });
     }
   }
-  const started = (sp, t, pid) => { const e = (LU[sp] && LU[sp][t] || []).find(x => x.id === pid); return e && !BENCH.has(e.slot) ? e.pts : null; };
-  const onRoster = (sp, t, pid) => !!(LU[sp] && LU[sp][t] || []).find(x => x.id === pid);
-
   // ---- transactions ----
   const T = new Map(); txs.flat().forEach(x => T.set(x.id, x));
   const tx = [...T.values()];
@@ -211,10 +209,30 @@ export async function buildRecap({ league, year, teamId, creds }) {
       for (const x of d.players || []) { const p = notePlayer(x.player); if (p && x.player && x.player.proTeamId != null) p.proTeam = x.player.proTeamId; }
     } catch (e) { /* players without stats score zero */ }
   }
+
+  const owner = (L.members || []).find(m => (me.owners || [])[0] === m.id) || {};
+  return assemble({
+    league, year, leagueName: st.name || 'League', teams: teams.map(t => ({ id: t.id })), tName, teamId,
+    managerName: owner.firstName || owner.displayName || tName[teamId], rankFinal: me.rankCalculatedFinal || null,
+    P, LU, sps, mps, W, byMp, mpSp, regWeeks, seasonComplete,
+    lc: (st.rosterSettings && st.rosterSettings.lineupSlotCounts) || {},
+    proAbbr, gameAt, deals, adds,
+    usingFaab: !!(st.acquisitionSettings && st.acquisitionSettings.isUsingAcquisitionBudget),
+    debug: { accepts: accepts.length, unverifiedMoves: unverified },
+  });
+}
+
+// ---------- the cards, from one league's facts (shared by ESPN and Sleeper) ----------
+// Lineups use ESPN's slot numbers (0 QB, 2 RB, 4 WR, 6 TE, 16 D/ST, 17 K, 3 RB/WR, 5 WR/TE, 7 OP, 23 FLEX, 20 bench, 21 IR);
+// games use ESPN's shape ({ matchupPeriodId, home, away, winner, playoffTierType }); a "week" is a matchup period.
+function assemble(X) {
+  const { league, year, teams, tName, teamId, P, LU, sps, mps, W, byMp, mpSp, regWeeks, seasonComplete, lc, proAbbr, gameAt, deals, adds } = X;
+  const N = teams.length;
+  const started = (sp, t, pid) => { const e = (LU[sp] && LU[sp][t] || []).find(x => x.id === pid); return e && !BENCH.has(e.slot) ? e.pts : null; };
+  const onRoster = (sp, t, pid) => !!(LU[sp] && LU[sp][t] || []).find(x => x.id === pid);
   const pts = (pid, sp) => (P[pid] && P[pid].pts[sp]) || 0;
 
   // replacement level per position per week (the last starter-worthy score among rostered players)
-  const lc = st.rosterSettings && st.rosterSettings.lineupSlotCounts || {};
   const c = s => +(lc[s] || 0);
   const flex = c(23), op = c(7);
   const depth = { QB: N * (c(0) + op), RB: N * (c(2) + c(3) * .5 + flex * .45), WR: N * (c(4) + c(3) * .5 + c(5) * .5 + flex * .45), TE: N * (c(6) + c(5) * .5 + flex * .1), K: N * c(17), 'D/ST': N * c(16) };
@@ -286,11 +304,13 @@ export async function buildRecap({ league, year, teamId, creds }) {
       const mine = h.teamId === teamId ? [h, a] : a.teamId === teamId ? [a, h] : null;
       if (mine) myGames.push({ week: mp, me: mine[0].totalPoints, opp: mine[1].totalPoints, oppId: mine[1].teamId, won: (g.winner === 'HOME') === (mine[0] === h) && g.winner !== 'TIE', tie: g.winner === 'TIE', playoff: g.playoffTierType === 'WINNERS_BRACKET', sps: mpSp[mp] || [mp] });
     }
+    // leagues that also play every team against the week's median score count that result in the standings too
+    if (mp <= regWeeks && X.medianRec && X.medianRec[mp]) for (const [t, r] of Object.entries(X.medianRec[mp])) if (rec[t]) rec[t][r]++;
     if (mp <= regWeeks) standingsByWeek.push(snap(mp));
   }
   const rankAt = w => { const s = standingsByWeek[Math.min(w, standingsByWeek.length - 1)]; return (s.teams.find(t => t.teamId === teamId) || {}).rank; };
   const lastReg = standingsByWeek.length - 1;
-  const finalStanding = seasonComplete && me.rankCalculatedFinal ? me.rankCalculatedFinal : rankAt(lastReg);
+  const finalStanding = seasonComplete && X.rankFinal ? X.rankFinal : rankAt(lastReg);
 
   // ---- callouts ----
   const callouts = [];
@@ -390,7 +410,7 @@ export async function buildRecap({ league, year, teamId, creds }) {
   const bestAdd = new Map();
   for (const a of addVal) { const k = a.team + ':' + a.pid; if (!bestAdd.has(k) || bestAdd.get(k).pointsAfter < a.pointsAfter) bestAdd.set(k, a); }
   const allAdds = [...bestAdd.values()].filter(a => a.pointsAfter > 0).sort((a, b) => b.pointsAfter - a.pointsAfter);
-  const usingFaab = !!(st.acquisitionSettings && st.acquisitionSettings.isUsingAcquisitionBudget);
+  const usingFaab = !!X.usingFaab;
   const myAdds = allAdds.filter(a => a.team === teamId), myAdd = myAdds[0];
   const waivers = {
     myBest: myAdd ? { player: pInfo(myAdd.pid, myAdd.sp), week: myAdd.sp, faab: usingFaab ? myAdd.faab : null, pointsAfter: r1(myAdd.pointsAfter), leagueRank: allAdds.indexOf(myAdd) + 1 } : null,
@@ -445,11 +465,10 @@ export async function buildRecap({ league, year, teamId, creds }) {
   const comps = [finishC, startSitC, tradeC, waiverC];
   const gradeScore = sum(comps.map((x, i) => x * GRADE_W[i])) / sum(GRADE_W);
 
-  const owner = (L.members || []).find(m => (me.owners || [])[0] === m.id) || {};
   const myTrades = myDeals.length;
   const out = {
-    league: { id: String(league), name: st.name || 'League', year, teamCount: N, weeksPlayed: W, regularSeasonWeeks: regWeeks, seasonComplete },
-    me: { teamId, teamName: tName[teamId], managerName: owner.firstName || owner.displayName || tName[teamId] },
+    league: { id: String(league), name: X.leagueName, year, teamCount: N, weeksPlayed: W, regularSeasonWeeks: regWeeks, seasonComplete },
+    me: { teamId, teamName: tName[teamId], managerName: X.managerName },
     trades: {
       leagueTotal: graded.length,
       mine: myTrades,
@@ -485,12 +504,235 @@ export async function buildRecap({ league, year, teamId, creds }) {
     },
   };
   // internal checks, not for the page
-  Object.defineProperty(out, '_debug', { enumerable: false, value: { accepts: accepts.length, deals: deals.length, unverifiedMoves: unverified, comps, gradeScore, graded } });
+  Object.defineProperty(out, '_debug', { enumerable: false, value: { ...X.debug, deals: deals.length, comps, gradeScore, graded } });
   return out;
 }
 
+// ---------- Sleeper ----------
+// Sleeper's league records say exactly what moved in each accepted trade and in each waiver or free-agent pickup, and
+// every week's matchups list each team's players, starters and points, so nothing has to be rebuilt. Playoff games come
+// from the league's own brackets. Lineups are put into ESPN's slot numbers so the cards above work the same way.
+const SLP = 'https://api.sleeper.app/v1/';
+const SLP_SLOT = { QB: 0, RB: 2, WR: 4, TE: 6, K: 17, DEF: 16, FLEX: 23, WRRB_FLEX: 3, REC_FLEX: 5, SUPER_FLEX: 7, BN: 20, IR: 21, TAXI: 21 };
+const SLP_POS = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', K: 'K', DEF: 'D/ST' };
+const SLP_EL = { QB: [0, 7], RB: [2, 3, 23, 7], WR: [4, 3, 5, 23, 7], TE: [6, 5, 23, 7], K: [17], DEF: [16] };
+const IDP = 30;   // any defensive-player slot: counted as a starter, never graded by position
+const slpSlot = s => SLP_SLOT[s] ?? IDP;
+const slpNum = x => (Number.isFinite(+x) ? +x : 0);
+const slpScore = (ss, stats) => { let t = 0; for (const k in ss) if (stats && stats[k] != null) t += slpNum(ss[k]) * slpNum(stats[k]); return t; };
+const slpFix = a => ({ WSH: 'WAS', JAC: 'JAX', OAK: 'LV', SD: 'LAC', STL: 'LAR', LA: 'LAR' }[a] || a);
+let slpPlayers = null;   // the player list is large; a warm server keeps it for 12 hours
+async function slp(path) {
+  const r = await fetch(SLP + path, { headers: { Accept: 'application/json', 'User-Agent': 'TradeMetric recap' } });
+  if (r.status === 404) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  if (!r.ok) throw new Error('Sleeper ' + r.status);
+  return r.json();
+}
+async function slpPlayerList() {
+  if (slpPlayers && Date.now() - slpPlayers.at < 12 * 3600e3) return slpPlayers.d;
+  const d = await slp('players/nfl');
+  slpPlayers = { at: Date.now(), d };
+  return d;
+}
+
+export async function buildSleeperRecap({ league, year, rosterId }) {
+  // the league for that season (a Sleeper league gets a new ID each season; older seasons are found through the chain)
+  let L = await slp('league/' + encodeURIComponent(league));
+  let rid = +rosterId, hop = 0, ownerId = null;
+  if (L && +L.season > year) {
+    const r0 = await slp('league/' + L.league_id + '/rosters').catch(() => []);
+    ownerId = ((r0 || []).find(r => r.roster_id === rid) || {}).owner_id || null;
+  }
+  while (L && +L.season > year && L.previous_league_id && hop++ < 4) L = await slp('league/' + L.previous_league_id).catch(() => null);
+  if (!L || +L.season !== year) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  const id = L.league_id, base = 'league/' + id;
+  const s = L.settings || {}, rp = L.roster_positions || [];
+  const [rosters, users, wb, lb, state, Pl] = await Promise.all([
+    slp(base + '/rosters'), slp(base + '/users').catch(() => []),
+    slp(base + '/winners_bracket').catch(() => []), slp(base + '/losers_bracket').catch(() => []),
+    slp('state/nfl').catch(() => ({})), slpPlayerList(),
+  ]);
+  if (ownerId) rid = ((rosters || []).find(r => r.owner_id === ownerId) || {}).roster_id;
+  const me = (rosters || []).find(r => r.roster_id === rid);
+  if (!me) { const e = new Error('team_not_found'); e.code = 'team_not_found'; throw e; }
+  const userOf = r => (users || []).find(u => u.user_id === r.owner_id) || {};
+  const tName = {};
+  for (const r of rosters) { const u = userOf(r); tName[r.roster_id] = (u.metadata && u.metadata.team_name) || u.display_name || 'Team ' + r.roster_id; }
+  const teams = rosters.map(r => ({ id: r.roster_id }));
+
+  // which weeks are over
+  const MAXW = 18;
+  const over = L.status === 'complete' || +L.season < +(state.season || year) || state.season_type === 'post' || state.season_type === 'off'
+    ? MAXW : state.season_type === 'regular' ? slpNum(state.week) - 1 : 0;
+  const weeks = Array.from({ length: Math.max(0, Math.min(MAXW, over)) }, (_, i) => i + 1);
+  const [mus, txs] = await Promise.all([
+    Promise.all(weeks.map(w => slp(base + '/matchups/' + w).then(d => (Array.isArray(d) ? d : [])).catch(() => []))),
+    Promise.all(Array.from({ length: MAXW }, (_, i) => slp(base + '/transactions/' + (i + 1)).then(d => (Array.isArray(d) ? d : [])).catch(() => []))),
+  ]);
+  const MU = {}; weeks.forEach((w, i) => { if (mus[i].length) MU[w] = mus[i]; });
+
+  // the season's shape: regular weeks, then playoff rounds (a round can be two weeks)
+  const pws = slpNum(s.playoff_week_start);
+  const regWeeks = pws > 0 ? pws - 1 : Math.max(0, ...Object.keys(MU).map(Number).filter(w => MU[w].some(m => m.matchup_id != null)));
+  const rounds = Math.max(0, ...[...(wb || []), ...(lb || [])].map(g => g.r || 0));
+  const prt = slpNum(s.playoff_round_type);
+  const roundLen = r => (prt === 2 || (prt === 1 && r === rounds) ? 2 : 1);
+  const mpSp = {}; for (let w = 1; w <= regWeeks; w++) mpSp[w] = [w];
+  let wk = pws;
+  for (let r = 1; pws > 0 && r <= rounds; r++) { mpSp[regWeeks + r] = Array.from({ length: roundLen(r) }, (_, i) => wk + i); wk += roundLen(r); }
+  const lastMp = regWeeks + (pws > 0 ? rounds : 0);
+
+  // players and weekly lineups
+  const P = {};
+  const note = pid => {
+    if (P[pid]) return P[pid];
+    const x = (Pl && Pl[pid]) || {};
+    const pos = SLP_POS[x.position] || '';
+    const name = x.position === 'DEF' ? (x.last_name ? x.last_name + ' D/ST' : pid + ' D/ST') : (x.full_name || [x.first_name, x.last_name].filter(Boolean).join(' ') || 'Unknown player');
+    return (P[pid] = { id: pid, name, pos, proTeam: x.team ? slpFix(x.team) : (x.position === 'DEF' ? slpFix(pid) : null), pts: {}, el: [...new Set((x.fantasy_positions || [x.position]).flatMap(p => SLP_EL[p] || (p ? [IDP] : [])))] });
+  };
+  const LU = {}, ptsOf = {};   // ptsOf: week -> rosterId -> team points that week
+  for (const [w, ms] of Object.entries(MU)) {
+    LU[w] = {}; ptsOf[w] = {};
+    for (const m of ms) {
+      ptsOf[w][m.roster_id] = slpNum(m.custom_points ?? m.points);
+      const st = m.starters || [], pp = m.players_points || {}, on = new Set(st);
+      const es = [];
+      st.forEach((pid, i) => { if (pid && pid !== '0') es.push({ id: pid, slot: slpSlot(rp[i]), pts: slpNum(pp[pid]) }); });
+      for (const pid of m.players || []) if (!on.has(pid)) es.push({ id: pid, slot: 20, pts: slpNum(pp[pid]) });
+      for (const e of es) { const p = note(e.id); p.pts[w] = e.pts; e.eligible = p.el; }
+      LU[w][m.roster_id] = es;
+    }
+  }
+  const lc = {}; for (const x of rp) { const k = slpSlot(x); lc[k] = (lc[k] || 0) + 1; }
+
+  // games in ESPN's shape, one list per matchup period
+  const byMp = {};
+  const game = (mp, t1, t2, w, tier) => {
+    const sum2 = t => sum((mpSp[mp] || []).map(x => (ptsOf[x] || {})[t] || 0));
+    const a = sum2(t1), b = sum2(t2);
+    const winner = w == null ? 'UNDECIDED' : w === t1 ? 'HOME' : w === t2 ? 'AWAY' : 'TIE';
+    (byMp[mp] = byMp[mp] || []).push({ matchupPeriodId: mp, home: { teamId: t1, totalPoints: a }, away: { teamId: t2, totalPoints: b }, winner, playoffTierType: tier });
+  };
+  for (let w = 1; w <= regWeeks; w++) {
+    const pairs = {}; for (const m of MU[w] || []) if (m.matchup_id != null) (pairs[m.matchup_id] = pairs[m.matchup_id] || []).push(m.roster_id);
+    for (const [a, b] of Object.values(pairs)) if (b != null) {
+      const pa = ptsOf[w][a], pb = ptsOf[w][b];
+      game(w, a, b, pa === pb ? 0 : pa > pb ? a : b, 'NONE');
+    }
+  }
+  // the extra result against the week's median score, in leagues that play it (regular season only)
+  const medianRec = {};
+  if (slpNum(s.league_average_match) === 1) for (let w = 1; w <= regWeeks; w++) {
+    const sc = Object.values(ptsOf[w] || {}).sort((a, b) => a - b); if (sc.length < 2) continue;
+    const mid = sc.length % 2 ? sc[(sc.length - 1) / 2] : (sc[sc.length / 2 - 1] + sc[sc.length / 2]) / 2;
+    medianRec[w] = {}; for (const [t, v] of Object.entries(ptsOf[w])) medianRec[w][t] = v > mid ? 'w' : v < mid ? 'l' : 't';
+  }
+  const finishedMp = mp => (mpSp[mp] || []).every(w => w <= over && MU[w]);
+  for (let r = 1; pws > 0 && r <= rounds; r++) {
+    const mp = regWeeks + r;
+    // a title-path game: not a placement game below 1st, and neither team got there by losing
+    const titlePath = g => (g.p == null || g.p === 1) && !(g.t1_from && g.t1_from.l != null) && !(g.t2_from && g.t2_from.l != null);
+    for (const g of wb || []) if (g.r === r && g.t1 != null && g.t2 != null) game(mp, g.t1, g.t2, finishedMp(mp) ? g.w ?? null : null, titlePath(g) ? 'WINNERS_BRACKET' : 'WINNERS_CONSOLATION_LADDER');
+    // the other bracket is decided by points here, whatever that bracket's own rules call a "win"
+    for (const g of lb || []) if (g.r === r && g.t1 != null && g.t2 != null) {
+      const sp2 = t => sum((mpSp[mp] || []).map(x => (ptsOf[x] || {})[t] || 0));
+      game(mp, g.t1, g.t2, !finishedMp(mp) ? null : sp2(g.t1) === sp2(g.t2) ? 0 : sp2(g.t1) > sp2(g.t2) ? g.t1 : g.t2, 'LOSERS_CONSOLATION_LADDER');
+    }
+  }
+  const mps = [];
+  for (let mp = 1; mp <= lastMp; mp++) {
+    if (!finishedMp(mp)) break;
+    if (byMp[mp] && !byMp[mp].every(g => g.winner !== 'UNDECIDED')) break;
+    mps.push(mp);
+  }
+  const W = mps.length;
+  const sps = mps.flatMap(mp => mpSp[mp].map(sp => ({ sp, mp })));
+  const seasonComplete = W > 0 && W === lastMp && (L.status === 'complete' || over >= MAXW);
+
+  // final place: the league's own placement games, then everyone else by regular-season record
+  let rankFinal = null;
+  if (seasonComplete && (wb || []).length) {
+    const place = {};
+    for (const g of wb) if (g.p != null && g.w != null && g.l != null) { place[g.w] = g.p; place[g.l] = g.p + 1; }
+    if (place[rid] != null) rankFinal = place[rid];
+    else if (Object.keys(place).length) {
+      const rec = r => r.settings || {};
+      const rest = rosters.filter(r => place[r.roster_id] == null).sort((a, b) => slpNum(rec(b).wins) - slpNum(rec(a).wins) || slpNum(rec(a).losses) - slpNum(rec(b).losses)
+        || (slpNum(rec(b).fpts) + slpNum(rec(b).fpts_decimal) / 100) - (slpNum(rec(a).fpts) + slpNum(rec(a).fpts_decimal) / 100));
+      rankFinal = Object.keys(place).length + rest.findIndex(r => r.roster_id === rid) + 1;
+    }
+  }
+
+  // trades and pickups, from the league's own records
+  const done = new Set(sps.map(x => x.sp));
+  const firstDone = after => sps.map(x => x.sp).find(w => w >= after) ?? null;
+  const deals = [], adds = [];
+  let tradeIds = 0;
+  for (const x of txs.flat()) {
+    if (x.status !== 'complete') continue;
+    const leg = slpNum(x.leg), t = slpNum(x.status_updated || x.created);
+    if (x.type === 'trade') {
+      tradeIds++;
+      const groups = {};
+      for (const [pid, to] of Object.entries(x.adds || {})) {
+        const from = (x.drops || {})[pid];
+        if (from == null || from === to) continue;
+        const pair = [from, to].sort((a, b) => a - b), k = pair.join('-');
+        (groups[k] = groups[k] || { pair, moves: [] }).moves.push({ pid, from, to });
+      }
+      for (const g of Object.values(groups)) {
+        // the deal counts from the first finished week the players were on their new team
+        const seen = g.moves.map(m => sps.map(z => z.sp).find(w => w >= leg && (LU[w] && LU[w][m.to] || []).some(e => e.id === m.pid))).filter(w => w != null);
+        const eff = seen.length ? Math.min(...seen) : firstDone(leg + 1);
+        deals.push({ pair: g.pair, moves: g.moves, eff, acceptT: t, acceptSp: leg });
+      }
+    }
+    if (x.type === 'waiver' || x.type === 'free_agent') for (const [pid, to] of Object.entries(x.adds || {})) {
+      note(pid);
+      adds.push({ pid, team: to, sp: leg, t, faab: x.type === 'waiver' ? slpNum(x.settings && x.settings.waiver_bid) : 0 });
+    }
+  }
+  deals.sort((a, b) => a.acceptT - b.acceptT);
+  deals.forEach(d => d.moves.forEach(m => note(m.pid)));
+
+  // a traded player who left every roster still has weeks to count: score them from the week's stats (best effort)
+  const ss = L.scoring_settings || {};
+  const missing = {};
+  for (const d of deals) for (const m of d.moves) for (const { sp } of sps) if (d.eff != null && sp >= d.eff && P[m.pid].pts[sp] == null) (missing[sp] = missing[sp] || []).push(m.pid);
+  const pos = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(p => 'position[]=' + p).join('&');
+  await Promise.all(Object.entries(missing).map(async ([w, ids]) => {
+    try {
+      const r = await fetch(`https://api.sleeper.com/stats/nfl/${year}/${w}?season_type=regular&${pos}`, { headers: { Accept: 'application/json' } });
+      if (!r.ok) return;
+      const rows = await r.json(), want = new Set(ids);
+      for (const row of Array.isArray(rows) ? rows : []) if (want.has(row.player_id) && row.stats && slpNum(row.stats.gp) > 0) P[row.player_id].pts[w] = slpScore(ss, row.stats);
+    } catch (e) { /* those weeks just don't count */ }
+  }));
+
+  // kickoff times, for the comeback card (best effort: without them there is simply no comeback)
+  const gameAt = {}, proAbbr = {};
+  for (const p of Object.values(P)) if (p.proTeam) proAbbr[p.proTeam] = p.proTeam;
+  try {
+    const pro = await espn(ESPN + year + '?view=proTeamSchedules_wl', null);
+    for (const t of (pro.settings && pro.settings.proTeams) || []) {
+      const ab = slpFix(String(t.abbrev || '').toUpperCase()); gameAt[ab] = {};
+      for (const [w, gs] of Object.entries(t.proGamesByScoringPeriod || {})) for (const g of gs) gameAt[ab][+w] = g.date;
+    }
+  } catch (e) { /* no comeback card */ }
+
+  const u = userOf(me);
+  return assemble({
+    league: String(league), year, leagueName: L.name || 'League', teams, tName, teamId: rid,   // the ID the site saved, even for an older season
+    managerName: u.display_name || tName[rid], rankFinal,
+    P, LU, sps, mps, W, byMp, mpSp, regWeeks, seasonComplete, lc, proAbbr, gameAt, deals, adds, medianRec,
+    usingFaab: slpNum(s.waiver_type) === 2,
+    debug: { trades: tradeIds, over, rounds },
+  });
+}
+
 // ---------- owner check ----------
-async function ownerTeam(tok, league) {
+async function ownerTeam(tok, league, src) {
   const h = { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok };
   const u = await fetch(SUPA_URL + '/auth/v1/user', { headers: h });
   if (!u.ok) return { error: 401 };
@@ -500,17 +742,17 @@ async function ownerTeam(tok, league) {
   const rows = await r.json();
   const S = rows && rows[0] && rows[0].state;
   if (!S) return { error: 403 };
-  const key = 'espn:' + league;
-  const e = (S.leagues || []).find(x => x.key === key);
-  let ref = e ? e.meRef : null;
-  if (ref == null && S.real && S.real.src && S.real.src.type + ':' + S.real.src.league === key) {
-    ref = Object.keys(S.real.src.rid || {}).find(k => S.real.src.rid[k] === S.me) ?? null;
+  // the user's own team in that league: ESPN team id, or Sleeper roster id
+  for (const platform of src ? [src] : ['espn', 'sleeper']) {
+    const key = platform + ':' + league;
+    const e = (S.leagues || []).find(x => x.key === key);
+    let ref = e ? e.meRef : null;
+    if (ref == null && S.real && S.real.src && S.real.src.type + ':' + S.real.src.league === key) {
+      ref = Object.keys(S.real.src.rid || {}).find(k => S.real.src.rid[k] === S.me) ?? null;
+    }
+    if (ref != null) return { platform, teamId: +ref };
   }
-  if (ref == null) {
-    const sl = (S.leagues || []).some(x => x.key === 'sleeper:' + league);
-    return { error: sl ? 400 : 403, code: sl ? 'unsupported' : 'not_owner' };
-  }
-  return { teamId: +ref };
+  return { error: 403, code: 'not_owner' };
 }
 
 export default async function handler(req, res) {
@@ -518,15 +760,15 @@ export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const q = req.query || {};
   const league = String(q.league || '').trim(), year = parseInt(q.year, 10);
-  if (!/^\d{1,12}$/.test(league)) return res.status(400).json({ code: 'bad_id', error: 'League ID should be a number.' });
+  const src = ['espn', 'sleeper'].includes(q.src) ? q.src : '';
+  if (!/^\d{1,20}$/.test(league)) return res.status(400).json({ code: 'bad_id', error: 'League ID should be a number.' });
   if (!(year >= 2018 && year <= 2100)) return res.status(400).json({ code: 'bad_year', error: 'Bad season.' });
 
   const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!tok) return res.status(401).json({ code: 'sign_in', error: 'Sign in to see your recap.' });
   let who;
-  try { who = await ownerTeam(tok, league); } catch (e) { return res.status(502).json({ code: 'upstream', error: "Couldn't check your sign-in. Try again." }); }
+  try { who = await ownerTeam(tok, league, src); } catch (e) { return res.status(502).json({ code: 'upstream', error: "Couldn't check your sign-in. Try again." }); }
   if (who.error === 401) return res.status(401).json({ code: 'sign_in', error: 'Sign in to see your recap.' });
-  if (who.code === 'unsupported') return res.status(400).json({ code: 'unsupported', error: 'Recaps are ESPN-only for now.' });
   if (who.error) return res.status(403).json({ code: 'not_owner', error: 'This recap belongs to another account.' });
 
   let creds = null;
@@ -538,6 +780,7 @@ export default async function handler(req, res) {
     if (/^\{[0-9A-Fa-f-]{36}\}$/.test(sw) && /^[A-Za-z0-9%+/=_.-]{40,2000}$/.test(s2)) creds = { s2, swid: sw };
   }
   try {
+    if (who.platform === 'sleeper') return res.status(200).json(await buildSleeperRecap({ league, year, rosterId: who.teamId }));
     return res.status(200).json(await buildRecap({ league, year, teamId: who.teamId, creds }));
   } catch (e) {
     if (e.code === 'denied') return res.status(401).json({ code: 'private', error: 'This is a private league. Send your ESPN codes to read it.' });
