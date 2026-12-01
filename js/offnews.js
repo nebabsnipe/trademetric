@@ -1,6 +1,8 @@
 /* ===== Offseason News (js/offnews.js) =====
-   What the News tab shows in offseason mode: Feed · Following · Moves, a phase line ("Free agency opens in 12 days"),
-   a Pro impact line on each player story, and bell alerts for players you follow. The in-season News (js/news.js:
+   What the News tab shows in offseason mode: Feed · Following · Moves, a countdown card ("Free agency opens in 12 days"),
+   a Pro impact block on stories about players you follow, and bell alerts for players you follow. It is built from the
+   TradeMetric Rankings pieces (js/offseason.js: jersey tile, [POS|TEAM] chip, ☆, TM number, tier bars) so the two pages
+   look like one product. The in-season News (js/news.js:
    big plays, Injuries, Clips, #1/#2 finishes and banners) is not shown in offseason mode.
    Loaded after offseason.js, before app.js. Styles are in the "Offseason News" block at the end of css/styles.css.
 
@@ -14,35 +16,38 @@
    Verified: a trade, signing or release is only shown once it is backed by a team change in the nightly data or by
    two outlets running it. Every alert has to be verified that way, whatever the kind. */
 
-/* The offseason calendar. Dates for 2027 are estimates from past years: update them when the NFL announces them. */
+/* The offseason calendar: [date, what happens that day, the name of the stretch it starts]. The name shows on the right
+   of the News day bars for days inside that stretch; the first two show in the countdown card. Dates for 2027 are
+   estimates from past years: update them when the NFL announces them. A date that isn't known yet can be null (skipped). */
 var TMN_PHASES=[
-  ['2027-01-10','The regular season ends'],
-  ['2027-01-16','The playoffs start'],
-  ['2027-02-14','The Super Bowl is'],
-  ['2027-02-23','The combine starts'],
-  ['2027-03-02','The franchise tag deadline is'],
-  ['2027-03-08','Free agency talks open'],
-  ['2027-03-10','Free agency opens'],
-  ['2027-04-22','The NFL Draft starts'],
-  ['2027-05-07','Rookie minicamps start'],
-  ['2027-07-20','Training camps open'],
-  ['2027-08-05','The preseason starts'],
-  ['2027-09-09','The 2027 season kicks off']];
-var OFN={f:'feed',pos:'ALL',data:null,busy:false,hist:null,histBusy:false,outl:{},outlKey:'',outlBusy:false,q:'',idx:null};
+  ['2027-01-10','The regular season ends','Season over'],
+  ['2027-01-16','The playoffs start','Playoffs'],
+  ['2027-02-14','The Super Bowl is','Offseason'],
+  ['2027-02-23','The combine starts','Combine'],
+  ['2027-03-02','The franchise tag deadline is','Tag deadline'],
+  ['2027-03-08','Free agency talks open','Free agency talks'],
+  ['2027-03-10','Free agency opens','Free agency'],
+  ['2027-04-22','The NFL Draft starts','NFL Draft'],
+  ['2027-05-07','Rookie minicamps start','Rookie minicamps'],
+  ['2027-07-20','Training camps open','Training camp'],
+  ['2027-08-05','The preseason starts','Preseason'],
+  ['2027-09-09','The 2027 season kicks off','Kickoff']];
+var OFN={f:'feed',pos:'ALL',data:null,busy:false,hist:null,histBusy:false,outl:{},outlKey:'',outlBusy:false,q:'',idx:null,open:null,allF:false};
 var OFN_LS='tm-offnews-v1',OFN_FEED_DAYS=14,OFN_MOVE_DAYS=30,OFN_TOP=300;
 var OFN_TABS=[['feed','Feed'],['following','Following'],['moves','Moves']];
-var OFN_KIND={trade:['Trade','accent'],team:['New team','accent'],sign:['Signed','good'],release:['Released','muted'],retire:['Retired','muted'],
-  coach:['Coaching change','warn'],inj:['Injury','bad'],susp:['Suspended','bad'],contract:['Contract','muted']};
+/* kind tags: one quiet style; ac-mv / ac-qt / ac-hurt add a thin left accent for the big moves (never the position colors) */
+var OFN_TAG={trade:['Traded','ac-mv'],team:['New team','ac-mv'],sign:['Signed','ac-mv'],release:['Released','ac-qt'],retire:['Retired','ac-qt'],
+  coach:['Coaching change',''],inj:['Injury','ac-hurt'],susp:['Suspended','ac-hurt'],contract:['Contract','']};
 var OFN_TXN=['trade','team','sign','release','retire','contract'];   /* the Moves tab */
 var OFN_PROOF=['trade','sign','release'];                              /* never shown unless verified */
 var OFN_SEASON_OVER=/\b(season-ending|out for the (season|year)|torn (acl|achilles)|tears? (his )?(acl|achilles)|ruptured)\b/i;
 try{const c=JSON.parse(localStorage.getItem(OFN_LS)||'null');if(c&&c.items&&Date.now()-c.at<12*3600e3)OFN.data={...c,at:c.at-10*60e3}}catch(e){}
 
-/* ---------- the phase line ---------- */
-function ofnPhase(){const t0=new Date();t0.setHours(0,0,0,0);
-  for(const [d,l] of TMN_PHASES){const t=new Date(d+'T00:00:00');if(isNaN(t)||t<t0)continue;const n=Math.round((t-t0)/864e5);
-    return `${l} ${n===0?'today':n===1?'tomorrow':`in ${n} days`}`}
-  return ''}
+/* ---------- the calendar: the next date (countdown card) and the stretch a day falls in (day bars) ---------- */
+const ofnDay0=d=>{const t=new Date(d);t.setHours(0,0,0,0);return t};
+const ofnPhases=()=>TMN_PHASES.filter(p=>p[0]).map(([d,l,n])=>({t:new Date(d+'T00:00:00'),l,n})).filter(p=>!isNaN(p.t)).sort((a,b)=>a.t-b.t);
+function ofnNext(){const t0=ofnDay0(Date.now()),p=ofnPhases().find(x=>x.t>=t0);return p?{...p,days:Math.round((p.t-t0)/864e5)}:null}
+function ofnPhaseOn(d){const t=ofnDay0(d);let cur=null;for(const p of ofnPhases())if(p.t<=t)cur=p;return cur?cur.n:''}
 
 /* ---------- loading ---------- */
 /* at most one try a minute, so a failed load can't turn into a loop (the alerts and the page both ask for it) */
@@ -111,104 +116,159 @@ function ofnItems(){const F=ofnFollowed(),R=ofnRanks(),X=ofnData(),{L,by}=ofnInd
 /* fantasy-relevant: inside the TradeMetric top 300, or someone you follow. Coaching changes always count. */
 const ofnRelevant=x=>!x.pid||x.mine||(x.rank&&x.rank<=OFN_TOP);
 
-/* ---------- cards ---------- */
-function ofnRoute(x){if(!x.from&&!x.to)return '';const f=x.from||'FA',t=x.to||'FA';
-  return `<span class="tmn-tr-route"><b>${esc(f)}</b><i aria-hidden="true">→</i><b>${esc(t)}</b></span>`}
+/* ---------- rows: the same building blocks as the TradeMetric Rankings rows (jersey, [POS|TEAM] chip, ☆, TM number) ---------- */
 function ofnHead(x,p){const R=typeof tmnRecaps==='function'&&x.url?tmnRecaps()[x.url]:null;
   if(R&&R.t)return {t:p?tmnTitleFor(p,R.t):R.t,pts:R.pts||[]};
   if(x.title)return {t:p?tmnTitleFor(p,x.title):x.title,pts:[]};
   const tn=t=>t?'the '+teamName(t):'a new team';
   return {t:x.kind==='sign'?`${p.n} signed with ${tn(x.to)}`:`${p.n} is now with ${tn(x.to)}`,pts:[x.from?`Moved from the ${teamName(x.from)} to the ${teamName(x.to)}.`:'']}}
-/* Pro: how the move shows up in the TradeMetric Rankings, plus his role outlook from an existing take */
-function ofnImpact(x){if(!x.pid||!x.rank&&x.rank!==0)return '';
-  if(!tmoIsPro())return `<p class="ofn-imp lock">${TMO_LOCK}<span><b>Pro impact</b> How this moves his TradeMetric rank.</span><a href="${tmoSignedIn()?'#account-plan':'#signin'}">${tmoSignedIn()?'See Pro':'Sign in free'}</a></p>`;
-  const R=ofnRanks()[x.pid],now=R?R.rank:null,day=new Date(x.at).toISOString().slice(0,10),was=OFN.hist?ofnHistRank(x.pid,day):null;
-  let rk=now?`TM rank <b class="num">#${now}</b>`:'<b>Unranked</b> now';
-  if(was&&now&&was!==now){const d=was-now;rk+=` <em class="tmo-diff ${d>0?'up':'dn'}" title="Was #${was} the day before">${d>0?'▲':'▼'} ${Math.abs(d)}</em> <small>since the move</small>`}
-  else if(was&&!now)rk=`Was TM <b class="num">#${was}</b>, now unranked`;
-  else if(was===0&&now)rk+=` <small>new to the rankings</small>`;
-  const o=OFN.outl[x.pid],k=o&&TMO_OUTLOOK[o];
-  const role=k?`<span class="tmo-out ${esc(o)}" title="Role outlook: ${k[1]}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k[2]}</svg><span class="tmo-out-l">Role</span>${k[0]}</span>`:'';
-  return `<p class="ofn-imp"><span class="ofn-imp-k">Pro impact</span><span>${rk}</span>${role}</p>`}
-function ofnCard(x){const [lbl,tone]=OFN_KIND[x.kind]||['News','muted'],p=x.pid?ofnPlayer(x.pid):null;if(x.pid&&!p)return '';
-  const h=ofnHead(x,p),link=x.url&&!x.pay;
-  const src=x.data&&!x.url?'Team change':x.pay?`${esc(x.outlet||'Subscriber story')} · key facts here`:x.url?`${esc(tmnSrcOf(x))}${x.outlets.length>1?` +${x.outlets.length-1}`:''}${link?' <i aria-hidden="true">↗</i>':''}`:'';
-  const title=link?`<a class="tmn-hl" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(h.t)}</a>`:esc(h.t);
-  const pts=h.pts.filter(Boolean),body=pts.length?`<ul class="tmn-pts">${pts.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:x.desc&&x.desc!==x.title?`<p class="tmn-clamp">${esc(x.desc)}</p>`:'';
-  const face=p?av(p):`<span class="ofn-team">${esc(x.team||'')}</span>`;
-  const follow=p&&tmoSignedIn()&&typeof followBtn==='function'&&byId[p.id]?followBtn(p.id,true):'';
-  const rankable=p&&ofnRanks()[p.id];
-  return `<article class="tmn-ev tmn-story ofn-card tone-${tone}${rankable?' tap':''}"${rankable?` data-ofn-rank="${p.id}" tabindex="0"`:''} data-nkf="${esc(x.k)}">${tmnRail(x.at)}
-    <div class="tmn-ev-card"><div class="tmn-ev-top"><span class="tmn-kick"><span class="tmn-lbl ${tone}">${lbl}</span>${src?`<span class="tmn-src">${src}</span>`:''}</span><span class="tmn-right">${ofnRoute(x)}${follow}</span></div>
-      <div class="tmn-ev-main"><div class="tmn-b-av">${face}</div><div class="tmn-ev-txt"><h3>${title}</h3>${body}${ofnImpact(x)}</div></div></div></article>`}
-function ofnTimeline(list,cls){if(!list.length)return '';
-  const html=`<ol class="tmn-tl act">${tmnGroups(list).map(g=>`<li class="tmn-day"><span>${g.label}<small>${esc(g.sub)}</small></span></li>${g.items.map(x=>`<li class="${cls(x)}">${ofnCard(x)}</li>`).join('')}`).join('')}</ol>`;
-  return html}
-const ofnSec=(title,note,html)=>html?`<section class="tmn-sec ofn-sec"><div class="tmn-sec-h"><h2>${title}</h2>${note?`<span class="note">${note}</span>`:''}</div>${html}</section>`:'';
-const ofnEmpty=(h,p,btn)=>`<div class="card tmn-empty"><h2>${h}</h2><p class="note">${p}</p>${btn||''}</div>`;
+/* the team he's on after the story: the new team for a trade or a signing, no team after a release */
+function ofnTeamOf(x,p){return x.kind==='release'?'':['trade','team','sign'].includes(x.kind)&&x.to?x.to:p.t||''}
+const ofnAs=(x,p)=>({...p,t:ofnTeamOf(x,p)});
+const ofnTag=x=>{const [l,c]=OFN_TAG[x.kind]||['News',''];return `<span class="ofn-tag${c?' '+c:''}">${l}</span>`};
+function ofnTeamChip(t){const c=t&&typeof TEAM_COLORS!=='undefined'?TEAM_COLORS[t]:null;
+  return `<span class="tmo-chip">${c?`<span class="tmo-tm${teamDark(t)?' dk':''}" style="--tb:${c.bg};--tf:${c.fg}">${esc(t)}</span>`:'<span class="tmo-tm fa">FA</span>'}</span>`}
+/* coaching changes have no player: a team tile in the team's colors instead of a jersey */
+function ofnTeamTile(t){const c=t&&typeof TEAM_COLORS!=='undefined'?TEAM_COLORS[t]:null;
+  return `<span class="ofn-tt${c&&teamDark(t)?' dk':''}"${c?` style="--tb:${c.bg};--tf:${c.fg}"`:''} title="${esc(teamName(t))}">${esc(t||'')}</span>`}
+function ofnCoachRole(x){const s=x.title+' '+x.desc;return /head coach/i.test(s)?'HC':/offensive coordinator|\bOC\b/.test(s)?'OC':/defensive coordinator|\bDC\b/.test(s)?'DC':'Coach'}
+/* the Rankings ☆ (same button, same handler in js/mockdraft.js). lbl: the phone version inside an opened row */
+function ofnStar(p,lbl){if(!tmoSignedIn()||typeof S==='undefined'||!S||!byId[p.id])return '';const on=(S.following||[]).includes(p.id);
+  return `<button type="button" class="md-rkfav${on?' on':''}${lbl?' ofn-xfav':''}" data-md-fav="${p.id}" data-n="${esc(p.n)}" aria-pressed="${on}" title="${on?'Following. Click to unfollow':'Follow: his news comes first and big moves land in your alerts'}" aria-label="${on?'Unfollow':'Follow'} ${esc(p.n)}">${on?'★':'☆'}${lbl?`<span>${on?'Following':'Follow'}</span>`:''}</button>`}
+/* his TM rank now, and (Pro) on the day before the story from the daily snapshots: 0 = not ranked then, null = no snapshot */
+function ofnRk(x){const R=x.pid?ofnRanks()[x.pid]:null,now=R?R.rank:null;
+  const was=x.pid&&tmoIsPro()&&OFN.hist?ofnHistRank(x.pid,new Date(x.at).toISOString().slice(0,10)):null;return {now,was}}
+function ofnRkCell({now,was}){let sub='<small class="ofn-rk-l">TM rank</small>';
+  if(was>0){const c=!now?'dn':was>now?'up':was<now?'dn':'z';
+    sub=`<small class="ofn-chg ${c}" title="TM rank the day before the story, and now">${was} → ${now||'—'}${c==='z'?'':` <i aria-hidden="true">${c==='up'?'▲':'▼'}</i>`}</small>`}
+  else if(was===0&&now)sub='<small class="ofn-chg z" title="Not in the rankings the day before the story">New</small>';
+  return `<span class="ofn-rk"><b class="tm-score">${now?'#'+now:'—'}</b>${sub}</span>`}
+function ofnWhen(t){const d=new Date(t),today=d.toDateString()===new Date().toDateString(),c=typeof tmnClock==='function'?tmnClock(t):'';
+  return today?`Today${c?' · '+c:''}`:d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(c?' · '+c:'')}
+/* Pro, players you follow: how the story shows up in the rankings, and his role outlook if a take already exists. Never writes a take. */
+function ofnImpact(x){if(!x.pid)return '';
+  if(!tmoIsPro())return `<div class="ofn-lock">${TMO_LOCK}<b>Pro impact</b><span>How this moves his TradeMetric rank.</span><a class="btn accent small" href="${tmoSignedIn()?'#account-plan':'#signin'}">${tmoSignedIn()?'See Pro':'Sign in free'}</a></div>`;
+  if(!x.mine)return '';
+  const {now,was}=ofnRk(x),o=OFN.outl[x.pid],k=o&&TMO_OUTLOOK[o];if(!now&&!was&&!k)return '';
+  const role=k?`<span class="tmo-out ${esc(o)}" title="Role outlook: ${k[1]}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k[2]}</svg><span class="tmo-out-l">Role</span>${k[0]}</span>`:'';
+  const n=v=>`<b class="tm-score">${v?'#'+v:'Unranked'}</b>`;
+  let line,note;
+  if(was>0){const d=now?was-now:0;line=`${n(was)}<i aria-hidden="true">→</i>${n(now)}${d?`<span class="tmo-diff ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d)}</span>`:''}`;note='The day before the story, and now'}
+  else{line=n(now);note=was===0&&now?'New to the rankings since the story':now?'No rankings snapshot from before the story yet':''}
+  return `<div class="ofn-imp"><div class="tmo-take-h"><h4>Pro impact</h4>${role}</div><p class="ofn-imp-r"><span>TM rank</span>${line}</p>${note?`<p class="tmo-take-d">${note}</p>`:''}</div>`}
+/* the followed players on a team (coaching changes) */
+function ofnTeamFollows(t){const ids=[...ofnFollowed()].filter(id=>byId[id]&&byId[id].t===t);if(!ids.length)return '';
+  return `<div class="ofn-tf"><h4>Your players on the ${esc(teamName(t))}</h4><div class="ofn-pcs">${ids.map(id=>`<span class="ofn-pc">${tmoJy(byId[id])}${esc(byId[id].n)}</span>`).join('')}</div></div>`}
+/* the opened row: like the Rankings breakdown, the story on the left and the Pro impact on the right */
+function ofnOpen(x,p,h){const pts=h.pts.filter(Boolean).slice(0,3),link=x.url&&!x.pay;
+  const body=pts.length?`<ul class="ofn-pts">${pts.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:x.desc&&x.desc!==x.title?`<p class="ofn-desc">${esc(x.desc)}</p>`:`<p class="ofn-desc">${esc(h.t)}</p>`;
+  const route=(x.kind==='trade'||x.kind==='team')&&(x.from||x.to)?`<p class="ofn-route">${ofnTeamChip(x.from)}<i aria-hidden="true">→</i>${ofnTeamChip(x.to)}</p>`:'';
+  const src=x.data&&!x.url?'Team change':x.pay?`${esc(x.outlet||'Subscriber story')} · key facts here`:x.url?esc(tmnSrcOf(x))+(x.outlets.length>1?` +${x.outlets.length-1}`:''):'';
+  const foot=`<p class="ofn-src"><span>${[src,ofnWhen(x.at)].filter(Boolean).join(' · ')}</span>${link?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Read ↗</a>`:''}${p&&ofnRanks()[p.id]?`<a class="tmo-link" href="#tmrank" data-ofn-rank="${p.id}">In the Rankings →</a>`:''}</p>`;
+  const imp=p?ofnImpact(x):'';
+  return `<div class="ofn-x"><div class="ofn-x-in${imp?' two':''}"><div class="ofn-x-col"><h4>The story</h4>${body}${route}${p?'':ofnTeamFollows(x.team)}${foot}${p?ofnStar(p,true):''}</div>${imp?`<div class="ofn-x-col">${imp}</div>`:''}</div></div>`}
+/* one story: a Rankings-style row (marker where the rank sits, jersey, name and kind, [POS|TEAM] and the title, TM rank) */
+function ofnRow(x){const p=x.pid?ofnPlayer(x.pid):null;if(x.pid&&!p)return '';
+  const h=ofnHead(x,p),open=OFN.open===x.k;let face,name,chip;
+  if(p){const q=ofnAs(x,p);face=tmoJy(q);name=p.n;chip=tmoChip(p.pos,q.t)}
+  else{face=ofnTeamTile(x.team);name=teamName(x.team);chip=`<span class="ofn-role">${ofnCoachRole(x)}</span>`}
+  return `<li class="ofn-it ${x.mine?'mine':'lg'}${open?' open':''}"><div class="ofn-row" data-ofn-open="${esc(x.k)}" tabindex="0" role="button" aria-expanded="${open}">
+    <span class="ofn-mk" title="${x.mine?(p?'A player you follow':'A team with players you follow'):'Around the league'}"><i></i></span>
+    <span class="ofn-who">${face}<span class="tmo-nm"><b><span class="ofn-nm">${esc(name)}</span>${ofnTag(x)}${p?ofnStar(p):''}</b><small>${chip}<span>${esc(h.t)}</span></small></span></span>
+    ${p?ofnRkCell(ofnRk(x)):'<span class="ofn-rk"></span>'}</div>${open?ofnOpen(x,p,h):''}</li>`}
+/* day bars in the Rankings tier bar style: TODAY, YESTERDAY, MON · NOV 30, with the offseason stretch on the right */
+function ofnDayLabel(d){const ds=d.toDateString();if(ds===new Date().toDateString())return 'Today';if(ds===new Date(Date.now()-864e5).toDateString())return 'Yesterday';
+  return d.toLocaleDateString('en-US',{weekday:'short'})+' · '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+const ofnBar=(l,ph,tag)=>`<${tag||'li'} class="tm-tierbar"${tag==='td'?' colspan="6"':''}><div class="ofn-bar"><span>${esc(l)}</span>${ph?`<i aria-hidden="true"></i><small>${esc(ph)}</small>`:''}</div></${tag||'li'}>`;
+function ofnList(list){if(!list.length)return '';let last='',html='';
+  list.forEach(x=>{const d=new Date(x.at);if(d.toDateString()!==last){last=d.toDateString();html+=ofnBar(ofnDayLabel(d),ofnPhaseOn(d))}html+=ofnRow(x)});
+  return `<ol class="tm-box ofn-list">${html}</ol>`}
+/* loading: rows the same height as the real ones */
+const ofnSk=n=>`<ol class="tm-box ofn-list" aria-busy="true" aria-label="Loading the latest moves">${Array.from({length:n},()=>`<li class="ofn-it sk"><div class="ofn-row"><span class="ofn-mk"></span><span class="ofn-who"><i class="sk-bar ofn-sk-jy"></i><span class="tmo-nm"><i class="sk-bar"></i><i class="sk-bar"></i></span></span><span class="ofn-rk"><i class="sk-bar"></i></span></div></li>`).join('')}</ol>`;
+const ofnSec=(title,note,html)=>html?`<section class="ofn-sec"><div class="ofn-sec-h"><h2>${title}</h2>${note?`<span>${note}</span>`:''}</div>${html}</section>`:'';
+const ofnEmpty=(line,btn)=>`<div class="tm-box ofn-empty"><p class="note">${line}</p>${btn||''}</div>`;
+/* fewer than 3 stories in the last 7 days: say so, with the free agency date when it is known and still ahead */
+function ofnQuiet(list){if(list.filter(x=>x.at>=Date.now()-7*864e5).length>=3)return '';
+  const fa=TMN_PHASES.find(p=>p[2]==='Free agency'),t=fa&&fa[0]?new Date(fa[0]+'T00:00:00'):null;
+  if(t&&!isNaN(t)&&t<ofnDay0(Date.now()))return '';
+  return `<p class="ofn-quiet">Quiet stretch. Moves pick up when free agency opens${t&&!isNaN(t)?' on '+t.toLocaleDateString('en-US',{month:'short',day:'numeric'}):''}.</p>`}
 
-/* ---------- Moves tab: verified transactions in the TradeMetric top 300, last 30 days ---------- */
-function ofnMoveRow(x){const p=ofnPlayer(x.pid),[lbl,tone]=OFN_KIND[x.kind]||['Move','muted'],R=ofnRanks()[x.pid];if(!p)return '';
-  const d=new Date(x.at),when=d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  const who=R?tmoName(R):tmoWho(p,x.rank?`Was TM #${x.rank}`:'');
-  const story=x.url&&!x.pay?`<a class="ofn-mv-src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Read the story">${esc(tmnSrcOf(x))} ↗</a>`:'';
-  return `<li class="ofn-mv${R?' tap':''}"${R?` data-ofn-rank="${p.id}" tabindex="0"`:''}><span class="ofn-mv-d">${when}</span>${who}
-    <span class="ofn-mv-k"><span class="tmn-lbl ${tone}">${lbl}</span>${ofnRoute(x)}</span><span class="ofn-mv-r num">${R?'#'+R.rank:'—'}</span>${story}</li>`}
+/* ---------- Moves tab: verified transactions in the TradeMetric top 300, last 30 days, as a Rankings-style table ---------- */
+function ofnMoveText(x,p){const f=x.from,t=x.to;
+  return x.kind==='trade'||x.kind==='team'?(f||t?`${esc(f||'FA')} → ${esc(t||'FA')}`:x.kind==='trade'?'Traded':'New team'):x.kind==='sign'?`Signed${t?' · '+esc(t):''}`:x.kind==='release'?`Released${f?' · '+esc(f):''}`
+    :x.kind==='retire'?'Retired':`Contract${p.t?' · '+esc(p.t):''}`}
+function ofnMoveRow(x){const p=ofnPlayer(x.pid),R=ofnRanks()[x.pid];if(!p)return '';
+  const when=new Date(x.at).toLocaleDateString('en-US',{month:'short',day:'numeric'}),{now,was}=ofnRk(x);
+  const d=was>0&&now?was-now:null,chg=was>0&&!now?'<span class="tmo-diff dn" title="Out of the rankings since the move">Out</span>':d==null?'':!d?'<span class="tmo-diff z">—</span>'
+    :`<span class="tmo-diff ${d>0?'up':'dn'}" title="${d>0?'Up':'Down'} ${Math.abs(d)} since the move (#${was} the day before)">${d>0?'▲':'▼'} ${Math.abs(d)}</span>`;
+  const story=x.url&&!x.pay?`<a class="ofn-read" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Read the story">Read ↗</a>`:'';
+  return `<tr class="ofn-mr${R?' tm-row':''}"${R?` data-ofn-rank="${p.id}" tabindex="0"`:''}>
+    <td class="ofn-md">${when}</td><td>${tmoWho(ofnAs(x,p),`<span class="ofn-mdate">${when} · </span>${R?R.pos+R.posRank:esc(p.pos)}`)}</td>
+    <td class="ofn-mm"><span>${ofnMoveText(x,p)}</span>${story}</td><td class="r"><b class="tm-score">${now||'—'}</b>${chg?`<span class="ofn-mchg">${chg}</span>`:''}</td><td class="r ofn-mc">${chg}</td><td class="ofn-ms">${ofnStar(p)}</td></tr>`}
+function ofnMoves(list,loading){const pos=OFN.pos,pro=tmoIsPro();
+  const seg=[['ALL','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']].map(([v,l])=>`<button type="button" data-ofn-pos="${v}" aria-pressed="${v===pos}">${l}</button>`).join('');
+  let rows='',wk='';
+  list.forEach(x=>{const m=ofnDay0(x.at);m.setDate(m.getDate()-(m.getDay()+6)%7);const k=m.toDateString();
+    if(k!==wk){wk=k;rows+=`<tr class="tmo-tier">${ofnBar('Week of '+m.toLocaleDateString('en-US',{month:'short',day:'numeric'}),'','td')}</tr>`}rows+=ofnMoveRow(x)});
+  const lock=pro?'':` <a class="ofn-thlock" href="${tmoSignedIn()?'#account-plan':'#signin'}" title="Pro: sign in free to see how each move changed his rank">${TMO_LOCK}</a>`;
+  return `<section class="ofn-sec"><div class="tmo-toolbar"><div class="seg" role="group" aria-label="Position">${seg}</div></div>
+    ${loading&&!list.length?ofnSk(6):list.length?`<div class="tablebox tm-table ofn-mt"><table>
+      <thead><tr><th>Date</th><th>Player</th><th>Move</th><th class="r" title="TradeMetric rank now">TM rank</th><th class="r" title="How many spots his TM rank moved since the day before the move">Since move${lock}</th><th aria-label="Follow"></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`
+      :ofnEmpty(`No confirmed moves${pos==='ALL'?'':' at '+pos} in the last ${OFN_MOVE_DAYS} days.`)}
+    ${loading?'':ofnQuiet(list)}<p class="note tmo-foot">Confirmed moves for TradeMetric top-${OFN_TOP} players in the last ${OFN_MOVE_DAYS} days. Select a player to see him in the Rankings.</p></section>`}
 
 /* ---------- Following tab: who you follow, and a search to follow more ---------- */
-function ofnFollowList(F){const ids=[...F].filter(id=>byId[id]);
-  return `<div class="ofn-fol"><div class="ofn-fol-chips">${ids.length?ids.map(id=>{const p=byId[id],own=!(S.following||[]).includes(id);
-      return `<span class="ofn-chip">${av(p,'sm')}<b>${esc(p.n)}</b><small>${esc(p.pos)} · ${esc(p.t||'FA')}</small>${own?'<em title="On one of your league rosters">Roster</em>':`<button type="button" data-follow="${id}" aria-label="Unfollow ${esc(p.n)}">×</button>`}</span>`}).join('')
-    :'<p class="note">You aren’t following anyone yet. Find players below.</p>'}</div>
-    <div class="ofn-fol-add"><input type="search" id="ofn-q" placeholder="Follow a player" autocomplete="off" aria-label="Find a player to follow" value="${esc(OFN.q)}"><ul id="ofn-q-res" class="ofn-q-res"></ul></div></div>`}
+function ofnFollowList(F){const ids=[...F].filter(id=>byId[id]),max=16,show=OFN.allF?ids:ids.slice(0,max);
+  return `<div class="ofn-fol"><div class="ofn-pcs">${show.map(id=>{const p=byId[id],own=!(S.following||[]).includes(id);
+      return `<span class="ofn-pc">${tmoJy(p)}${esc(p.n)}${own?'<em title="On one of your league rosters">Roster</em>':`<button type="button" data-follow="${id}" aria-label="Unfollow ${esc(p.n)}">×</button>`}</span>`}).join('')}
+      ${ids.length>max?`<button type="button" class="ofn-more" data-ofn-allf>${OFN.allF?'Show fewer':`+${ids.length-max} more`}</button>`:''}</div>
+    <div class="tmo-toolbar ofn-fol-add"><input type="search" id="ofn-q" placeholder="Follow a player" autocomplete="off" aria-label="Find a player to follow" value="${esc(OFN.q)}"></div><ul id="ofn-q-res" class="ofn-q-res"></ul></div>`}
 function ofnSearch(){const box=document.getElementById('ofn-q-res');if(!box)return;const q=norm(OFN.q||'').trim();if(q.length<2){box.innerHTML='';return}
   const R=ofnRanks(),F=ofnFollowed();
   const hits=POOL.filter(p=>p.pos!=='DST'&&p.pos!=='K'&&norm(p.n).includes(q)).sort((a,b)=>((R[a.id]||{}).rank||999)-((R[b.id]||{}).rank||999)).slice(0,6);
-  box.innerHTML=hits.length?hits.map(p=>`<li>${av(p,'sm')}<span><b>${esc(p.n)}</b><small>${esc(p.pos)} · ${esc(p.t||'FA')}${R[p.id]?` · TM #${R[p.id].rank}`:''}</small></span>${F.has(p.id)?'<em>Following</em>':`<button type="button" class="btn small" data-follow="${p.id}">Follow</button>`}</li>`).join('')
+  box.innerHTML=hits.length?hits.map(p=>`<li>${tmoWho(p,R[p.id]?'TM #'+R[p.id].rank:'')}${F.has(p.id)?'<em>Following</em>':`<button type="button" class="btn small" data-follow="${p.id}">Follow</button>`}</li>`).join('')
     :'<li class="note">No players match.</li>'}
 
-/* ---------- the page ---------- */
+/* ---------- the page: a rail (title, countdown, tabs) beside the list, like the Rankings page header ---------- */
+function ofnCountdown(){const c=ofnNext();if(!c)return '';
+  return `<div class="ofn-cd" role="note"><span class="ofn-cd-l">${esc(c.l)}</span><b class="tm-score ofn-cd-n">${c.days===0?'Today':c.days}${c.days?`<small> day${c.days===1?'':'s'}</small>`:''}</b><span class="ofn-cd-d">${c.t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span></div>`}
 function renderOffNews(){const el=document.getElementById('news-body');if(!el)return;if(!OFN_TABS.some(([k])=>k===OFN.f))OFN.f='feed';
   /* opening #news directly: app.js draws the first page before its later helpers exist, so wait for it to finish loading */
   try{wordIn;normT;teamName;isFollowing}catch(e){setTimeout(renderOffNews,0);return}
   ofnLoad();if(tmoIsPro())ofnLoadHist();
-  const ph=ofnPhase();
-  el.innerHTML=`<div class="tmn-lay ofn"><aside class="tmn-side" aria-label="News sections">
-      <header class="hero tmn-head"><div class="kicker">Offseason</div><h1>News</h1>${ph?`<p class="ofn-phase"><i aria-hidden="true"></i>${esc(ph)}</p>`:''}</header>
-      <div class="tmn-nav" role="group" aria-label="Show" id="ofn-seg"></div></aside>
-    <div class="tmn-feed" id="ofn-feed"></div></div>`;
+  el.innerHTML=`<div class="ofn-lay"><aside class="ofn-side" aria-label="News sections">
+      <header class="hero ofn-head"><div><div class="kicker">Offseason</div><h1>News</h1></div></header>
+      ${ofnCountdown()}
+      <div class="seg ofn-tabs" role="group" aria-label="Show" id="ofn-seg"></div></aside>
+    <div class="ofn-main" id="ofn-feed"></div></div>`;
   ofnRenderBody()}
 function ofnRenderBody(){const el=document.getElementById('ofn-feed');if(!el)return;
   const all=ofnItems(),F=ofnFollowed(),signed=tmoSignedIn(),cut=Date.now()-OFN_FEED_DAYS*864e5,f=OFN.f;
   const feed=all.filter(x=>x.at>=cut&&ofnRelevant(x)),mine=feed.filter(x=>x.mine),lg=feed.filter(x=>!x.mine);
   const mvCut=Date.now()-OFN_MOVE_DAYS*864e5,moves=all.filter(x=>OFN_TXN.includes(x.kind)&&x.ok&&x.pid&&x.at>=mvCut&&x.rank&&x.rank<=OFN_TOP);
   const seg=document.getElementById('ofn-seg');
-  if(seg)seg.innerHTML=OFN_TABS.map(([k,l])=>{const n=k==='following'?mine.length:k==='moves'?moves.length:0;return `<button type="button" data-ofn-f="${k}" aria-pressed="${f===k}">${l}${n?` <span class="tmn-n">${n}</span>`:''}</button>`}).join('');
-  const loading=!OFN.data&&OFN.busy?'<p class="note tmn-loading"><span class="spin"></span> Pulling the latest moves…</p>':'';
+  if(seg)seg.innerHTML=OFN_TABS.map(([k,l])=>{const n=k==='following'?mine.length:k==='moves'?moves.length:0;return `<button type="button" data-ofn-f="${k}" aria-pressed="${f===k}">${l}${n?`<span class="ofn-n">${n}</span>`:''}</button>`}).join('');
+  const loading=!OFN.data&&OFN.busy;
   let html='';
   if(f==='feed'){
-    html=ofnSec('Players you follow',mine.length?'Newest first':'',ofnTimeline(mine,()=>'mine'))
-      +ofnSec('Around the league',lg.length?'Trades, signings, releases and more for fantasy-relevant players':'',ofnTimeline(lg,()=>'lg'));
-    if(!html)html=loading||ofnEmpty('Quiet around the league','Trades, signings, releases, retirements, coaching changes, big injuries and suspensions for fantasy-relevant players show up here as they happen.');}
+    if(loading)html=ofnSk(6);
+    else{html=ofnSec('Players you follow','',ofnList(mine))+ofnSec('Around the league','Fantasy-relevant players',ofnList(lg));
+      html=(html||ofnEmpty('Quiet around the league. Trades, signings, releases, retirements, coaching changes, big injuries and suspensions for fantasy-relevant players show up here as they happen.'))+ofnQuiet(feed)}}
   else if(f==='following'){
-    if(!signed)html=ofnEmpty('Follow the players you care about','Sign in to follow players. Their moves show up first in your Feed, and the big ones (a trade, a signing, a release, a retirement, a season-ending injury, a suspension or a new head coach or offensive coordinator) land in your alerts.','<a class="btn accent" href="#signin">Sign in free</a>');
+    if(!signed)html=ofnEmpty(`${TMO_LOCK}Sign in to follow players. Their moves show up here first, and the big ones land in your alerts.`,'<a class="btn accent small" href="#signin">Sign in free</a>');
+    else if(!F.size)html=ofnEmpty('You aren’t following anyone yet. Star players in the Rankings to follow them.','<a class="btn" href="#tmrank">Open the Rankings</a>');
     else html=ofnSec('Following',`${F.size} player${F.size===1?'':'s'} · your follows and your league rosters`,ofnFollowList(F))
-      +(mine.length?ofnSec('Their news','Last 14 days',ofnTimeline(mine,()=>'mine')):loading||ofnEmpty('Nothing on your players yet','When a player you follow is traded, signs, is released or has other big news, it lands here.'));}
-  else{const pos=OFN.pos,list=pos==='ALL'?moves:moves.filter(x=>{const p=ofnPlayer(x.pid);return p&&p.pos===pos});
-    const seg2=[['ALL','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']].map(([v,l])=>`<button type="button" data-ofn-pos="${v}" aria-pressed="${v===pos}">${l}</button>`).join('');
-    html=`<section class="tmn-sec ofn-sec"><div class="tmn-sec-h"><h2>Moves</h2><span class="note">Confirmed moves for TradeMetric top-${OFN_TOP} players · last ${OFN_MOVE_DAYS} days</span></div>
-      <div class="seg ofn-pos" role="group" aria-label="Position">${seg2}</div>
-      ${list.length?`<div class="ofn-mv-h" aria-hidden="true"><span>Date</span><span>Player</span><span>Move</span><span>TM rank</span></div><ol class="ofn-mvs">${list.map(ofnMoveRow).join('')}</ol>`
-        :loading||`<p class="note ofn-none">No confirmed moves${pos==='ALL'?'':' at '+pos} in the last ${OFN_MOVE_DAYS} days.</p>`}</section>`}
+      +(loading?ofnSk(3):ofnSec('Their news','Last 14 days',ofnList(mine)||ofnEmpty('Nothing on your players in the last 14 days.')))+(loading?'':ofnQuiet(mine));}
+  else{const pos=OFN.pos;html=ofnMoves(pos==='ALL'?moves:moves.filter(x=>{const p=ofnPlayer(x.pid);return p&&p.pos===pos}),loading)}
   el.innerHTML=html;
-  el.querySelectorAll('.tmn-tl .tmn-ev').forEach(a=>{const r=a.querySelector(':scope>.tmn-ev-rail'),t=a.querySelector('.tmn-ev-top');if(r&&t){r.className='tmn-when';t.appendChild(r)}});
   if(f==='following')ofnSearch();
   /* AI recaps for the stories on screen (cached per story), and role outlooks for the players on screen (Pro) */
   const shown=f==='moves'?[]:f==='following'?mine:feed;
   if(typeof tmnLoadRecaps==='function'&&!TMN.rcBusy){const RC=tmnRecaps(),tried=TMN.rcTried||new Set();
     const need=shown.filter(x=>x.pid&&byId[x.pid]&&x.url&&!RC[x.url]&&!tried.has(x.url)).map(x=>({type:'lg',kind:x.kind,url:x.url,pid:x.pid,title:x.title,desc:x.desc,outlet:x.outlet,pay:x.pay,from:x.from,to:x.to}));
     if(need.length)tmnLoadRecaps(need).then(ofnRepaint)}
-  if(tmoIsPro())ofnLoadOutlooks(shown.filter(x=>x.pid).map(x=>x.pid))}
+  if(tmoIsPro())ofnLoadOutlooks(shown.filter(x=>x.pid&&x.mine).map(x=>x.pid))}
 
 /* ---------- alerts (the bell) for players you follow: major events only, every one verified ---------- */
 function ofnAlerts(){if(!tmoSignedIn())return [];try{wordIn;normT;teamName}catch(e){return []}ofnLoad();const cut=Date.now()-OFN_FEED_DAYS*864e5,F=ofnFollowed();if(!F.size)return [];
@@ -222,9 +282,19 @@ function ofnAlerts(){if(!tmoSignedIn())return [];try{wordIn;normT;teamName}catch
 /* ---------- events ---------- */
 function ofnGoRank(id){const o=tmoRows().find(r=>r.id===id);if(!o)return;TMO.open=id;TMO.view='all';TMO.pos='ALL';TMO.q='';if(o.rank>TMO.limit)TMO.limit=Math.ceil(o.rank/50)*50;
   location.hash='tmrank';setTimeout(()=>{const r=document.querySelector(`[data-tmo-row="${id}"]`);if(r)r.scrollIntoView({block:'center'})},80)}
+/* one story open at a time, like the Rankings breakdown */
+function ofnToggle(k){OFN.open=OFN.open===k?null:k;ofnRenderBody();const r=[...document.querySelectorAll('[data-ofn-open]')].find(x=>x.dataset.ofnOpen===k);if(r)r.focus({preventScroll:true})}
+/* the ☆ is handled by js/mockdraft.js (it stops the click); redraw the News rows after it has saved */
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-md-fav]')&&document.getElementById('ofn-feed'))setTimeout(ofnRepaint,0)},true);
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
-  const f=t.closest('[data-ofn-f]');if(f){OFN.f=f.dataset.ofnF;ofnRenderBody();return}
+  const f=t.closest('[data-ofn-f]');if(f){OFN.f=f.dataset.ofnF;OFN.open=null;ofnRenderBody();return}
   const ps=t.closest('[data-ofn-pos]');if(ps){OFN.pos=ps.dataset.ofnPos;ofnRenderBody();return}
-  const r=t.closest('[data-ofn-rank]');if(r&&!t.closest('a,button')){ofnGoRank(r.dataset.ofnRank);return}});
-document.addEventListener('keydown',e=>{const r=e.target.closest&&e.target.closest('[data-ofn-rank]');if(r&&e.target===r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ofnGoRank(r.dataset.ofnRank)}});
+  if(t.closest('[data-ofn-allf]')){OFN.allF=!OFN.allF;ofnRenderBody();return}
+  const lk=t.closest('a[data-ofn-rank]');if(lk){e.preventDefault();ofnGoRank(lk.dataset.ofnRank);return}
+  if(t.closest('a,button,input'))return;
+  const o=t.closest('[data-ofn-open]');if(o){ofnToggle(o.dataset.ofnOpen);return}
+  const r=t.closest('[data-ofn-rank]');if(r){ofnGoRank(r.dataset.ofnRank);return}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target;if(!t.closest)return;
+  if(t.matches('[data-ofn-open]')){e.preventDefault();ofnToggle(t.dataset.ofnOpen);return}
+  if(t.matches('tr[data-ofn-rank]')){e.preventDefault();ofnGoRank(t.dataset.ofnRank)}});
 document.addEventListener('input',e=>{if(e.target.id!=='ofn-q')return;OFN.q=e.target.value;ofnSearch()});

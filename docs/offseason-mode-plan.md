@@ -102,6 +102,15 @@ The News tab in offseason mode. Code in `js/offnews.js`; the in-season News (`js
 - **Nav:** News is in the offseason nav after Rankings. Phone bottom bar: Home · Rankings · News · More.
 - **Access:** the Feed and Moves are public (like the Rankings). Following, alerts and the impact line need sign-in (Pro, free during the beta).
 
+### Look (2026-12-01): built from the Rankings pieces
+Offseason News now uses the same building blocks as the TradeMetric Rankings, so the two pages read as one product. In-season News is unchanged.
+- **Shared pieces** (css/styles.css, "Offseason mode" block): `--tm-row-py/--tm-row-px` (row padding), `--tm-row-hover/--tm-row-open`, `--tm-tier-bg/--tm-tier-ink/--tm-tier-pad` and `.tm-tierbar` (the dark Kanit italic tier bar), `.tm-score` (the TM Score number), `--tm-jy` (jersey size, 40px desktop / 28px phone), `.tm-table` / `.tm-row` (the Rankings table box and rows), `.tm-box` (the same box for lists). Rankings uses them too and looks exactly as before.
+- **Rail:** the Rankings page header (kicker, NEWS), a countdown card (next date from `TMN_PHASES`, hidden when none has a date) and Feed · Following · Moves as the Rankings segmented filter. Phones: header, a one-line countdown, then the tabs.
+- **Feed / Following:** day bars in the tier bar style (TODAY, YESTERDAY, MON · NOV 30) with the offseason stretch on the right (third value in each `TMN_PHASES` entry). Each story is a Rankings-style row: orange dot (you follow him) or grey ring where the rank number sits, jersey (new team after a trade or signing, FA after a release), name and a quiet kind tag, [POS|TEAM] and the title, TM rank on the right with `24 → 31` since the story (Pro). Click to open (one at a time, like the Rankings breakdown): the story points, FROM → TO for trades, outlet and time, Read ↗, In the Rankings →, and for players you follow the Pro impact (TM rank change and role outlook from an existing take; never writes a take). Coaching changes use a team tile and HC/OC/DC, and list your players on that team.
+- **Moves:** a Rankings-style table grouped by week with tier bars: date, player, move, TM rank, change since the move (Pro), ☆. A row opens the player in the Rankings. Phones drop the date into the subtitle and the change into the rank cell.
+- **States:** skeleton rows while loading, centered one-line empty states, and "Quiet stretch…" when a tab has fewer than 3 stories in 7 days.
+- **Not built (didn't exist to restyle):** a Following / All toggle and a "Keep following your league team?" seeding card.
+
 ### Data added
 - `txn` in `data/nfl.json` (`scripts/update_data.py`): players who joined a team from no team, or dropped off the player list, `[id, from or '', to or '', date, name, pos]`, kept 30 days. A player who only dropped off the list is never shown without a story, since that can also mean the data lost him.
 - `data/tmhist.json` (`scripts/tm_snapshot.mjs`, run by the daily job): one rankings snapshot per day, kept 32 days. The script loads `js/offseason.js` as is, so no score details are copied anywhere.

@@ -212,12 +212,12 @@ function renderTmRank(){
   const filtered=TMO.view!=='all'||TMO.q,shown=filtered?L:L.slice(0,TMO.limit);
   const seg=(attr,cur,opts)=>opts.map(([v,l])=>`<button type="button" data-${attr}="${v}" aria-pressed="${v===cur}">${l}</button>`).join('');
   const rows=shown.map(o=>{
-    const tierRow=!filtered&&o.tierStart?`<tr class="tmo-tier"><td colspan="8">Tier ${o.tier}</td></tr>`:'';
+    const tierRow=!filtered&&o.tierStart?`<tr class="tmo-tier"><td class="tm-tierbar" colspan="8">Tier ${o.tier}</td></tr>`:'';
     const open=TMO.open===o.id;
-    return tierRow+`<tr class="tmo-row${open?' open':''}" data-tmo-row="${o.id}" tabindex="0" aria-expanded="${open}">
+    return tierRow+`<tr class="tmo-row tm-row${open?' open':''}" data-tmo-row="${o.id}" tabindex="0" aria-expanded="${open}">
       <td class="r tmo-rkc">${o.rank}</td>
       <td>${tmoName(o)}${o.tag?`<span class="tmo-tag ${o.tag}">${o.tag==='sleeper'?'Sleeper':'Bust'}</span>`:''}${signed?`<button type="button" class="md-rkfav${favs.has(o.id)?' on':''}" data-md-fav="${o.id}" data-n="${esc(o.n)}" aria-pressed="${favs.has(o.id)}" title="${favs.has(o.id)?'Favorite. Click to remove':'Add to favorites: his news comes first and he is starred in your mock drafts'}" aria-label="${favs.has(o.id)?'Remove from favorites':'Add to favorites'}">${favs.has(o.id)?'★':'☆'}</button>`:''}</td>
-      <td class="tmo-sc"><span class="tmo-bar"><i style="width:${Math.max(4,o.score).toFixed(1)}%"></i></span><b>${o.score.toFixed(1)}</b></td>
+      <td class="tmo-sc"><span class="tmo-bar"><i style="width:${Math.max(4,o.score).toFixed(1)}%"></i></span><b class="tm-score">${o.score.toFixed(1)}</b></td>
       <td class="r">${tmoDiff(o.diff)}</td>
       <td class="r num">${o.cRank}</td>
       <td class="r num">${o.mRank}</td>
@@ -235,7 +235,7 @@ function renderTmRank(){
     <div class="seg" role="group" aria-label="Show">${seg('tmo-view',TMO.view,[['all','Everyone'],['sleeper','Sleepers'],['bust','Busts']])}</div>
     <input type="search" id="tmo-q" placeholder="Search players or teams" value="${esc(TMO.q)}" aria-label="Search players or teams">
   </div>
-  <div class="tablebox tmo-table"><table>
+  <div class="tablebox tm-table tmo-table"><table>
     <thead><tr><th class="r">#</th><th>Player</th><th title="TradeMetric Score, 0 to 100">TM Score</th><th class="r" title="How many spots higher (▲) or lower (▼) we rank him than the market">vs Market</th><th class="r" title="Expert consensus rank">Experts</th><th class="r" title="Market rank (average draft position)">Market</th><th class="c" title="Opportunity grade at his position: volume, role, age, depth chart and offense">Opp.</th><th class="r" title="Half-PPR points per game this season">2026 Pts/G</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="8" class="note" style="padding:24px">No players match.</td></tr>'}</tbody></table></div>
   ${!filtered&&L.length>shown.length?`<div class="rank-more"><button class="btn" type="button" data-tmo-more>Show ${Math.min(50,L.length-shown.length)} more</button></div>`:''}
