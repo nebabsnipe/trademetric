@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Team Header Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&family=Kanit:ital,wght@0,700;0,800;1,600;1,700;1,800&display=swap">
+<style>
+:root{
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface-2:#F0F1F4;--surface-3:#E6E8EC;--ink:#0B0C0E;--muted:#636872;--line:#E2E4E8;
+  --accent:#FF4F12;--good:#0F9D4F;--good-soft:#E2F5EA;--bad:#E0373B;--bad-soft:#FCE6E6;--warn:#B87500;
+  --ca:#7C5CFF;--cb:#1FB5E6;
+  --shadow:0 1px 2px rgba(11,12,14,.05),0 6px 20px rgba(11,12,14,.06);
+  --card:var(--surface);
+  --f-display:"Kanit",Arial,sans-serif;--f-body:"Inter",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,monospace;--r:10px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#000;--surface:#000;--surface-2:#0C0D0F;--surface-3:#17191C;--ink:#F2F3F5;--muted:#949AA3;--line:#1d2024;
+  --accent:#FF6A33;--good:#3CD88A;--good-soft:#0E2A1B;--bad:#FF6B6E;--bad-soft:#2F1213;--warn:#F5BA42;--shadow:none;
+  --card:linear-gradient(#08090a,#030304);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#000;--surface:#000;--surface-2:#0C0D0F;--surface-3:#17191C;--ink:#F2F3F5;--muted:#949AA3;--line:#1d2024;
+  --accent:#FF6A33;--good:#3CD88A;--good-soft:#0E2A1B;--bad:#FF6B6E;--bad-soft:#2F1213;--warn:#F5BA42;--shadow:none;
+  --card:linear-gradient(#08090a,#030304);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);-webkit-font-smoothing:antialiased}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+.top h1{margin:0;font:italic 800 20px var(--f-display);text-transform:uppercase;letter-spacing:.03em}
+.top p{margin:0;color:var(--muted);font-size:13px}
+.top button{margin-left:auto;font:600 12.5px var(--f-body);padding:6px 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.jump{display:flex;gap:6px;flex-wrap:wrap;padding:10px 20px 0;max-width:1180px;margin:0 auto}
+.jump a{font:600 12px var(--f-mono);color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.jump a:hover{color:var(--ink)}
+.opt{max-width:1180px;margin:0 auto;padding:28px 20px 8px}
+.opt-h{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.opt-h b{font:600 12px var(--f-mono);color:var(--accent)}
+.opt-h h2{margin:0;font:italic 700 18px var(--f-display);text-transform:uppercase;letter-spacing:.02em}
+.opt-h p{margin:0;color:var(--muted);font-size:13px}
+.stage{position:relative;border:1px dashed var(--line);border-radius:14px;padding:22px;overflow:hidden;isolation:isolate}
+.stage::before{content:"";position:absolute;inset:-80px -40px auto;height:260px;z-index:-1;filter:blur(44px);pointer-events:none;
+  background:radial-gradient(360px 160px at 78% 30%,rgba(200,210,225,.10),transparent 70%),radial-gradient(300px 140px at 20% 0%,rgba(110,170,140,.10),transparent 70%)}
+:root[data-theme="light"] .stage::before{display:none}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .stage::before{display:none}}
+
+/* shared bits */
+.k{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kick{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tname{margin:0;font:italic 800 clamp(28px,4vw,40px)/.95 var(--f-display);text-transform:uppercase;letter-spacing:.01em}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
+.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 10px var(--f-body);color:#fff;flex:none}
+.tav{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:italic 800 20px var(--f-display);color:#fff;flex:none}
+.up{color:var(--good)}.dn{color:var(--bad)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+.chip.warn{border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:var(--bad-soft);color:var(--bad);font-weight:600}
+.chip.ok{border-color:color-mix(in srgb,var(--good) 35%,transparent);background:var(--good-soft);color:var(--good);font-weight:600}
+.btn{appearance:none;font:600 12px var(--f-body);padding:5px 12px;border-radius:99px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border-color:var(--line)}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.mini .box{padding:11px 14px;display:flex;align-items:center;gap:10px}
+.mini .box .t{min-width:0;flex:1}
+.mini .box em{display:block;font-style:normal;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .box i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.r{background:var(--bad);box-shadow:0 0 8px var(--bad)}.dot.g{background:var(--good);box-shadow:0 0 8px var(--good)}.dot.y{background:var(--warn)}
+.gain{font:600 12px var(--f-mono);color:var(--good)}
+@media (max-width:760px){.mini{grid-template-columns:1fr}.stage{padding:16px}}
+
+/* ---------- 1. Scoreboard ---------- */
+.v1{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px}
+.v1 .side{display:flex;align-items:center;gap:12px;min-width:0}
+.v1 .side.r{flex-direction:row-reverse;text-align:right}
+.v1 .side h3{margin:0;font:italic 800 24px/1 var(--f-display);text-transform:uppercase}
+.v1 .side span{font-size:12.5px;color:var(--muted)}
+.v1 .mid{text-align:center;min-width:240px}
+.v1 .pct{font:italic 800 44px/1 var(--f-display)}
+.v1 .pct small{font-size:18px}
+.v1 .bar{display:flex;height:6px;border-radius:99px;overflow:hidden;margin:8px 0 6px;background:var(--surface-3)}
+.v1 .bar i{display:block}
+.v1 .lab{font:600 11.5px var(--f-mono);color:var(--muted)}
+@media (max-width:760px){.v1{grid-template-columns:1fr 1fr}.v1 .mid{grid-column:1/-1;order:3;min-width:0}}
+
+/* ---------- 2. Left name, split bar on the right ---------- */
+.v2{display:flex;align-items:flex-end;gap:28px;flex-wrap:wrap}
+.v2 .l{flex:1;min-width:240px}
+.v2 .meta{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.v2 .wc{width:340px;max-width:100%}
+.v2 .wc .row{display:flex;justify-content:space-between;align-items:baseline}
+.v2 .wc b{font:italic 800 30px/1 var(--f-display)}
+.v2 .wc .opp{font:600 13px var(--f-mono);color:var(--muted)}
+.v2 .split{position:relative;height:10px;border-radius:99px;background:color-mix(in srgb,var(--cb) 45%,var(--surface-3));margin:8px 0 6px;overflow:visible}
+.v2 .split i{position:absolute;left:0;top:0;bottom:0;border-radius:99px 0 0 99px;background:var(--ca)}
+.v2 .split u{position:absolute;top:0;bottom:0;border-radius:0;background:repeating-linear-gradient(45deg,var(--good) 0 3px,color-mix(in srgb,var(--good) 40%,transparent) 3px 6px)}
+.v2 .split s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:2px}
+.v2 .foot{font-size:12px;color:var(--muted)}
+
+/* ---------- 3. Big number + delta ---------- */
+.v3{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+.v3 .big{display:flex;align-items:flex-end;gap:14px}
+.v3 .big b{font:italic 800 72px/.8 var(--f-display);letter-spacing:-.01em}
+.v3 .big b sup{font-size:28px;vertical-align:top;position:relative;top:6px}
+.v3 .big .d{padding-bottom:4px}
+.v3 .big .d div{font:600 13px var(--f-mono)}
+.v3 .big .d span{font-size:12px;color:var(--muted)}
+.v3 .rt{text-align:right}
+@media (max-width:760px){.v3{grid-template-columns:1fr}.v3 .rt{text-align:left}}
+
+/* ---------- 4. Ring beside name ---------- */
+.v4{display:flex;align-items:center;gap:18px}
+.v4 .ring{position:relative;width:86px;height:86px;flex:none}
+.v4 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.v4 .ring circle{fill:none;stroke-width:7;stroke-linecap:round}
+.v4 .ring .t{stroke:var(--surface-3)}.v4 .ring .n{stroke:var(--ink)}.v4 .ring .a{stroke:var(--good);filter:drop-shadow(0 0 4px var(--good))}
+.v4 .ring div{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.v4 .ring b{font:italic 800 22px/1 var(--f-display);display:block}
+.v4 .ring small{font:600 9.5px var(--f-mono);color:var(--muted);letter-spacing:.04em}
+.v4 .info{flex:1;min-width:0}
+.v4 .line{margin-top:6px;font-size:13.5px;color:var(--muted)}
+.v4 .line strong{color:var(--ink)}
+
+/* ---------- 5. Tug of war ---------- */
+.v5 .hd{text-align:center}
+.v5 .tug{margin:18px auto 0;max-width:760px}
+.v5 .teams{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.v5 .teams>div{display:flex;align-items:center;gap:10px}
+.v5 .teams>.r{flex-direction:row-reverse;text-align:right}
+.v5 .teams h4{margin:0;font:italic 700 16px/1 var(--f-display);text-transform:uppercase}
+.v5 .teams span{display:block;font:600 12px var(--f-mono);color:var(--muted);margin-top:3px}
+.v5 .rope{position:relative;height:4px;margin:16px 0 6px;border-radius:99px;background:linear-gradient(90deg,var(--ca),var(--cb))}
+.v5 .rope .mk{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
+.v5 .rope .gh{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px dashed var(--good)}
+.v5 .rope .tk{position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:var(--muted);opacity:.6}
+.v5 .ends{display:flex;justify-content:space-between;font:600 12px var(--f-mono);color:var(--muted)}
+.v5 .ends b{color:var(--ink);font:italic 800 22px var(--f-display)}
+
+/* ---------- 6. Sentence header ---------- */
+.v6 .say{margin:10px 0 0;font-size:17px;max-width:62ch;color:var(--muted)}
+.v6 .say b{color:var(--ink)}
+.v6 .say .g{color:var(--good);font-weight:700}
+.v6 .tiny{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.v6 .tiny .box{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 10px;border-radius:99px}
+.v6 .tiny .box em{font-style:normal;font-weight:600;font-size:13px}
+.v6 .tiny .box i{font-style:normal;font-size:12px;color:var(--muted)}
+
+/* ---------- 7. Pips ---------- */
+.v7{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:end}
+.v7 .pips{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:8px 0 6px}
+.v7 .pips i{height:18px;border-radius:3px;background:var(--surface-3)}
+.v7 .pips i.n{background:var(--ink)}
+.v7 .pips i.a{background:var(--good);box-shadow:0 0 6px color-mix(in srgb,var(--good) 60%,transparent)}
+.v7 .hd{display:flex;justify-content:space-between;align-items:baseline}
+.v7 .hd b{font:italic 800 28px/1 var(--f-display)}
+.v7 .lg{display:flex;gap:14px;font-size:11.5px;color:var(--muted)}
+.v7 .lg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--ink)}
+.v7 .lg span.a::before{background:var(--good)}
+@media (max-width:760px){.v7{grid-template-columns:1fr}}
+
+/* ---------- 8. Score curve ---------- */
+.v8{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:center}
+.v8 .curve{padding:12px 14px}
+.v8 .curve .hd{display:flex;justify-content:space-between;align-items:baseline}
+.v8 .curve b{font:italic 800 26px/1 var(--f-display)}
+.v8 svg{display:block;width:100%;height:90px;margin-top:6px;overflow:visible}
+.v8 .cap{display:flex;justify-content:space-between;font:500 11px var(--f-mono);color:var(--muted);margin-top:4px}
+@media (max-width:760px){.v8{grid-template-columns:1fr}}
+
+/* ---------- 9. Team band + vertical meter ---------- */
+.v9{display:flex;gap:0;border-radius:14px;overflow:hidden}
+.v9 .band{flex:1;display:flex;align-items:center;gap:16px;padding:18px 20px;background:linear-gradient(100deg,color-mix(in srgb,var(--ca) 30%,transparent),transparent 70%),var(--card);border:1px solid var(--line);border-right:0;border-radius:14px 0 0 14px;min-width:0}
+.v9 .tav{width:58px;height:58px;font-size:26px;background:var(--ca);box-shadow:0 0 24px color-mix(in srgb,var(--ca) 50%,transparent)}
+.v9 .meter{display:flex;align-items:center;gap:14px;padding:14px 20px;border:1px solid var(--line);border-radius:0 14px 14px 0;background:var(--card)}
+.v9 .vbar{position:relative;width:10px;height:72px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.v9 .vbar i,.v9 .vbar u{position:absolute;left:0;right:0;bottom:0;border-radius:99px}
+.v9 .vbar u{background:var(--good);box-shadow:0 0 8px var(--good)}
+.v9 .vbar i{background:var(--ink)}
+.v9 .meter b{font:italic 800 34px/1 var(--f-display);display:block}
+.v9 .meter span{font:600 11.5px var(--f-mono);color:var(--muted)}
+@media (max-width:760px){.v9{flex-direction:column}.v9 .band{border-right:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0}.v9 .meter{border-radius:0 0 14px 14px}}
+
+/* ---------- 10. Stat strip ---------- */
+.v10 .hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.v10 .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px}
+.v10 .strip>div{padding:10px 14px;border-left:1px solid var(--line)}
+.v10 .strip>div:first-child{border-left:0;padding-left:0}
+.v10 .strip b{display:block;font:italic 800 24px/1.1 var(--f-display);margin-top:3px}
+.v10 .strip small{font:600 11.5px var(--f-mono);color:var(--muted)}
+.v10 .wbar{height:4px;border-radius:99px;background:var(--surface-3);margin-top:6px;position:relative;overflow:hidden}
+.v10 .wbar i,.v10 .wbar u{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.v10 .wbar u{background:var(--good)}.v10 .wbar i{background:var(--ink)}
+.v10 .todo{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+@media (max-width:760px){.v10 .strip{grid-template-columns:repeat(2,1fr);row-gap:10px}.v10 .strip>div{padding-left:0;border-left:0}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>My Team header: 10 options</h1><p>Name area, smaller boxes, new win chance. Sample team, same fonts and colors as the site.</p></div>
+  <button id="th" type="button">Light / dark</button>
+</div>
+<nav class="jump" id="jump"></nav>
+
+<!-- 1 -->
+<section class="opt" id="o1"><div class="opt-h"><b>01</b><h2>Scoreboard</h2><p>You vs. them like a TV score bug. Win chance sits in the middle.</p></div>
+<div class="stage">
+  <div class="v1">
+    <div class="side"><div class="tav" style="background:var(--ca)">G</div><div><h3>Gridiron Gang</h3><span>8–4 · 3rd · 118.4 proj</span></div></div>
+    <div class="mid"><div class="k">Win chance · Week 13</div><div class="pct">58<small>%</small></div>
+      <div class="bar"><i style="width:58%;background:var(--ca)"></i><i style="width:6%;background:var(--good)"></i><i style="flex:1;background:var(--cb);opacity:.7"></i></div>
+      <div class="lab"><span class="up">64%</span> after 2 moves</div></div>
+    <div class="side r"><div class="tav" style="background:var(--cb)">T</div><div><h3>Taco Tuesday</h3><span>7–5 · 5th · 112.1 proj</span></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="dot r"></span><div class="t"><em>Start Puka Nacua over Chris Olave</em><i>Olave is out · +11.8</i></div><button class="btn">Fix</button></div>
+    <div class="box"><span class="dot y"></span><div class="t"><em>Pick up Tyler Allgeier</em><i>RB · ATL · +4.2</i></div><button class="btn g">See 3</button></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>Kickoff Sun 1:00 PM</em><i>9 of 9 starters yet to play</i></div></div>
+  </div>
+</div></section>
+
+<!-- 2 -->
+<section class="opt" id="o2"><div class="opt-h"><b>02</b><h2>Name left, matchup bar right</h2><p>Classic left-aligned title. Win chance is a single bar split between both teams.</p></div>
+<div class="stage">
+  <div class="v2">
+    <div class="l"><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2>
+      <div class="meta"><span class="chip">8–4</span><span class="chip">3rd of 12</span><span class="chip">W2 streak</span></div></div>
+    <div class="wc"><div class="row"><span class="k">Win chance</span><span class="opp">vs Taco Tuesday</span></div>
+      <div class="row" style="margin-top:4px"><b>58%</b><span class="opp">42%</span></div>
+      <div class="split"><i style="width:58%"></i><u style="left:58%;width:6%"></u><s style="left:58%"></s></div>
+      <div class="foot">Make your 2 moves: <b class="up">64%</b></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><div class="t"><div class="k">Lineup</div><em style="margin-top:3px">1 swap to make</em></div><span class="chip warn">Olave out</span></div>
+    <div class="box"><div class="t"><div class="k">Pickups</div><em style="margin-top:3px">Tyler Allgeier</em></div><b class="gain">+4.2</b></div>
+    <div class="box"><div class="t"><div class="k">Projected</div><em style="margin-top:3px" class="num">118.4 – 112.1</em></div><span class="chip ok">Ahead</span></div>
+  </div>
+</div></section>
+
+<!-- 3 -->
+<section class="opt" id="o3"><div class="opt-h"><b>03</b><h2>Big number</h2><p>The win chance is the headline. Green shows what you gain if you act.</p></div>
+<div class="stage">
+  <div class="v3">
+    <div><div class="kick">Gridiron Gang · Week 13 vs Taco Tuesday</div>
+      <div class="big" style="margin-top:8px"><b>58<sup>%</sup></b><div class="d"><div class="up">▲ 64% with 2 moves</div><span>chance to win this week</span></div></div></div>
+    <div class="rt"><div class="k">Projected</div><div class="num" style="font-size:20px;font-weight:600;margin-top:2px">118.4 <span style="color:var(--muted)">–</span> 112.1</div><div style="font-size:12px;color:var(--muted)">8–4 · 3rd of 12</div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="av" style="background:#d4a017">PN</span><div class="t"><em>Start Puka Nacua</em><i>for Chris Olave (Out)</i></div><b class="gain">+11.8</b></div>
+    <div class="box"><span class="av" style="background:#a71930">TA</span><div class="t"><em>Add Tyler Allgeier</em><i>drop Tank Bigsby</i></div><b class="gain">+4.2</b></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>Then you're set</em><i>Kickoff Sun 1:00 PM</i></div></div>
+  </div>
+</div></section>
+
+<!-- 4 -->
+<section class="opt" id="o4"><div class="opt-h"><b>04</b><h2>Ring by the name</h2><p>A small ring replaces the big dial. Black = now, green = after your moves.</p></div>
+<div class="stage">
+  <div class="v4">
+    <div class="ring"><svg viewBox="0 0 86 86"><circle class="t" cx="43" cy="43" r="36"/><circle class="a" cx="43" cy="43" r="36" stroke-dasharray="144.8 400"/><circle class="n" cx="43" cy="43" r="36" stroke-dasharray="131.2 400"/></svg><div><span><b>58%</b><small>TO WIN</small></span></div></div>
+    <div class="info"><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2>
+      <div class="line">vs <strong>Taco Tuesday</strong> · <span class="num">118.4–112.1</span> projected · <span class="up">64% after 2 moves</span></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="dot r"></span><div class="t"><em>Lineup</em><i>Olave out → Nacua</i></div><b class="gain">+11.8</b></div>
+    <div class="box"><span class="dot y"></span><div class="t"><em>Pickups</em><i>Allgeier, Wicks, Mims</i></div><b class="gain">+4.2</b></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>Kickoff</em><i>Sunday 1:00 PM</i></div></div>
+  </div>
+</div></section>
+
+<!-- 5 -->
+<section class="opt" id="o5"><div class="opt-h"><b>05</b><h2>Tug of war</h2><p>Centered name, both teams on one line. The marker sits where the odds are. Dashed ring = after your moves.</p></div>
+<div class="stage">
+  <div class="v5">
+    <div class="hd"><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2></div>
+    <div class="tug">
+      <div class="teams"><div><div class="av" style="background:var(--ca);width:32px;height:32px">G</div><div><h4>You</h4><span>118.4 proj</span></div></div>
+        <div class="r"><div class="av" style="background:var(--cb);width:32px;height:32px">T</div><div><h4>Taco Tuesday</h4><span>112.1 proj</span></div></div></div>
+      <div class="rope"><span class="tk"></span><span class="gh" style="left:36%"></span><span class="mk" style="left:42%"></span></div>
+      <div class="ends"><span><b>58%</b> &nbsp;to win · <span class="up">64% after moves</span></span><span><b>42%</b></span></div>
+    </div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="dot r"></span><div class="t"><em>Swap Olave → Nacua</em><i>Olave is out</i></div><button class="btn">Fix</button></div>
+    <div class="box"><span class="dot y"></span><div class="t"><em>Add Tyler Allgeier</em><i>Best free agent</i></div><b class="gain">+4.2</b></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>8–4 · 3rd of 12</em><i>Won last 2</i></div></div>
+  </div>
+</div></section>
+
+<!-- 6 -->
+<section class="opt" id="o6"><div class="opt-h"><b>06</b><h2>Plain sentence</h2><p>No dial at all. One line tells you where you stand. Boxes shrink to pills.</p></div>
+<div class="stage">
+  <div class="v6">
+    <div class="kick">Sunday Funday League · Week 13 · 8–4</div><h2 class="tname">Gridiron Gang</h2>
+    <p class="say">You're a <b>58% favorite</b> against <b>Taco Tuesday</b> (118.4 to 112.1). Make two moves and it's <span class="g">64%</span>.</p>
+    <div class="tiny">
+      <div class="box"><span class="dot r"></span><em>Start Nacua for Olave</em><b class="gain">+11.8</b></div>
+      <div class="box"><span class="dot y"></span><em>Add Allgeier</em><b class="gain">+4.2</b></div>
+      <div class="box"><span class="dot g"></span><i>Kickoff Sun 1:00 PM</i></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 7 -->
+<section class="opt" id="o7"><div class="opt-h"><b>07</b><h2>Pips</h2><p>Win chance as 20 blocks (each one is 5%). Easy to see the gain from your moves.</p></div>
+<div class="stage">
+  <div class="v7">
+    <div><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip">8–4 · 3rd</span><span class="chip">vs Taco Tuesday</span></div></div>
+    <div><div class="hd"><span class="k">Win chance</span><b>58%</b></div>
+      <div class="pips" id="pips"></div>
+      <div class="lg"><span>Now 58%</span><span class="a">After 2 moves 64%</span></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><div class="t"><div class="k">Lineup</div><em style="margin-top:3px">Olave out → Nacua</em></div><b class="gain">+11.8</b></div>
+    <div class="box"><div class="t"><div class="k">Pickup</div><em style="margin-top:3px">Tyler Allgeier</em></div><b class="gain">+4.2</b></div>
+    <div class="box"><div class="t"><div class="k">Kickoff</div><em style="margin-top:3px">Sunday 1:00 PM</em></div></div>
+  </div>
+</div></section>
+
+<!-- 8 -->
+<section class="opt" id="o8"><div class="opt-h"><b>08</b><h2>Score curves</h2><p>Your likely score vs. theirs. The more your hill sits to the right, the better your chances.</p></div>
+<div class="stage">
+  <div class="v8">
+    <div><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2><div style="margin-top:8px;color:var(--muted);font-size:13.5px">8–4 · 3rd of 12 · vs Taco Tuesday</div></div>
+    <div class="box curve"><div class="hd"><span class="k">Win chance</span><b>58% <span class="up" style="font-size:15px">→ 64%</span></b></div>
+      <svg viewBox="0 0 400 90" preserveAspectRatio="none" id="curves"></svg>
+      <div class="cap"><span>80</span><span><span style="color:var(--ca)">●</span> You 118 &nbsp; <span style="color:var(--cb)">●</span> Them 112</span><span>150</span></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="dot r"></span><div class="t"><em>Start Nacua for Olave</em><i>Olave is out</i></div><b class="gain">+11.8</b></div>
+    <div class="box"><span class="dot y"></span><div class="t"><em>Add Allgeier</em><i>RB · ATL</i></div><b class="gain">+4.2</b></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>Kickoff Sun 1:00 PM</em><i>All starters yet to play</i></div></div>
+  </div>
+</div></section>
+
+<!-- 9 -->
+<section class="opt" id="o9"><div class="opt-h"><b>09</b><h2>Team color band</h2><p>Your team color and letter make the header feel like yours. Win chance is a slim upright meter.</p></div>
+<div class="stage">
+  <div class="v9">
+    <div class="band"><div class="tav">G</div><div style="min-width:0"><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2><div style="font-size:13px;color:var(--muted);margin-top:6px">8–4 · 3rd of 12 · vs Taco Tuesday</div></div></div>
+    <div class="meter"><div class="vbar"><u style="height:64%"></u><i style="height:58%"></i></div><div><span class="k">Win chance</span><b>58%</b><span class="up">64% after moves</span></div></div>
+  </div>
+  <div class="mini">
+    <div class="box"><span class="dot r"></span><div class="t"><em>1 lineup fix</em><i>Olave is out</i></div><button class="btn">Fix</button></div>
+    <div class="box"><span class="dot y"></span><div class="t"><em>3 pickups worth a look</em><i>Best: Allgeier +4.2</i></div><button class="btn g">See</button></div>
+    <div class="box"><span class="dot g"></span><div class="t"><em>Projected 118.4</em><i>Them 112.1</i></div></div>
+  </div>
+</div></section>
+
+<!-- 10 -->
+<section class="opt" id="o10"><div class="opt-h"><b>10</b><h2>Stat strip</h2><p>Name, then one tidy row of numbers. To-dos collapse into chips underneath. Smallest of all.</p></div>
+<div class="stage">
+  <div class="v10">
+    <div class="hd"><div class="tav" style="background:var(--ca)">G</div><div><div class="kick">Sunday Funday League · Week 13</div><h2 class="tname">Gridiron Gang</h2></div></div>
+    <div class="strip">
+      <div><span class="k">Win chance</span><b>58%</b><div class="wbar"><u style="width:64%"></u><i style="width:58%"></i></div></div>
+      <div><span class="k">Projected</span><b>118.4</b><small>vs 112.1</small></div>
+      <div><span class="k">Record</span><b>8–4</b><small>W2</small></div>
+      <div><span class="k">Standing</span><b>3rd</b><small>of 12</small></div>
+      <div><span class="k">Opponent</span><b style="font-size:18px;margin-top:6px">Taco Tuesday</b><small>7–5</small></div>
+    </div>
+    <div class="todo"><span class="chip warn">● Olave is out: start Nacua (+11.8)</span><span class="chip">Add Allgeier (+4.2)</span><span class="chip ok">64% after both</span></div>
+  </div>
+</div></section>
+
+<div style="height:40px"></div>
+<script>
+(function(){
+  var r=document.documentElement;
+  document.getElementById('th').onclick=function(){var d=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=d==='dark'?'light':'dark'};
+  var j=document.getElementById('jump');document.querySelectorAll('.opt').forEach(function(s){var a=document.createElement('a');a.href='#'+s.id;a.textContent=s.querySelector('.opt-h b').textContent+' '+s.querySelector('h2').textContent;j.appendChild(a)});
+  var p=document.getElementById('pips'),h='';for(var i=0;i<20;i++)h+='<i class="'+(i<11.6?'n':i<12.8?'a':'')+'"></i>';p.innerHTML=h;
+  /* two bell curves, score 80..150 */
+  function curve(m,sd){var pts=[];for(var x=80;x<=150;x+=1){var y=Math.exp(-((x-m)*(x-m))/(2*sd*sd));pts.push([(x-80)/70*400,86-y*76])}return pts}
+  function path(pts){return 'M'+pts.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1)}).join(' L')}
+  var a=curve(118.4,14),b=curve(112.1,14),c=curve(121.5,13.5);
+  document.getElementById('curves').innerHTML=
+    '<path d="'+path(b)+' L400 86 L0 86Z" fill="color-mix(in srgb,var(--cb) 22%,transparent)" stroke="var(--cb)" stroke-width="2" vector-effect="non-scaling-stroke"/>'+
+    '<path d="'+path(a)+' L400 86 L0 86Z" fill="color-mix(in srgb,var(--ca) 26%,transparent)" stroke="var(--ca)" stroke-width="2" vector-effect="non-scaling-stroke"/>'+
+    '<path d="'+path(c)+'" fill="none" stroke="var(--good)" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>'+
+    '<line x1="0" x2="400" y1="86" y2="86" stroke="var(--line)" vector-effect="non-scaling-stroke"/>';
+})();
+</script>
+</body>
+</html>
