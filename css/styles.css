@@ -2691,6 +2691,14 @@ body.tmo-is-pro .nav-lock{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tmo-pp-n{background:var(--surface-3)}}
 .tmo-pp-card h3{margin:0;font-size:15.5px}
 .tmo-pp-card p{margin:5px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5}
+/* Desktop: the locked Pro pages (Recap, Draft Tools, League Fit) sit in the middle of the screen, with the left card's text in the middle of the card.
+   Min-height = the screen less the page's 16px outer margin, the top bar (61px), the footer (54px), the 26px above the block plus its 6px top padding,
+   and 32px kept above the footer (the -38px bottom margin trims the page's usual 70px to 32 so the gaps above and below match).
+   When the block is taller than that, it just starts at the top as before. */
+@media (min-width:901px){
+  .tmo-pp{align-content:center;min-height:calc(100vh - 189px);min-height:calc(100dvh - 189px);margin-bottom:-38px}
+  .tmo-pp-main{display:flex;flex-direction:column;justify-content:center}
+}
 /* Recap tab: a short preview video of the slideshow, and the recap opened on top of the site */
 .tmo-rcp{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px 20px 24px;border-radius:14px;background:#0B0C0E;border:1px solid #1d2024;overflow:hidden;min-height:560px}
 .tmo-rcp-glow{position:absolute;inset:-20%;background:radial-gradient(38% 34% at 30% 28%,rgba(124,58,237,.38),transparent 70%),radial-gradient(34% 30% at 74% 72%,rgba(245,158,11,.22),transparent 70%);filter:blur(10px);pointer-events:none}
