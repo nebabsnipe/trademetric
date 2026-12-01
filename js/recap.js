@@ -412,12 +412,12 @@
   }
   // Reaching the last card counts as "watched": the site's Recap tab unlocks after it (js/recap-tab.js).
   // Kept in this browser straight away; the Recap tab saves it to the account.
-  var toldWatched = false;
+  var toldWatched = false, UID = '';   // UID: who is signed in, so the browser copy only unlocks the tab for that user
   function watched() {
     if (toldWatched || DEMO || !D || D.sample || !D.league) return;
     toldWatched = true;
     var k = D.league.id + ':' + D.league.year;
-    try { var m = JSON.parse(localStorage.getItem('tm-recap-seen') || '{}') || {}; if (!m[k]) { m[k] = Date.now(); localStorage.setItem('tm-recap-seen', JSON.stringify(m)); } } catch (e) {}
+    try { var m = JSON.parse(localStorage.getItem('tm-recap-seen') || '{}') || {}; if (UID && !(m[k] && m[k].u === UID)) { m[k] = { t: Date.now(), u: UID }; localStorage.setItem('tm-recap-seen', JSON.stringify(m)); } } catch (e) {}
     tellSite({ rc: 'watched', league: String(D.league.id), year: D.league.year });
   }
   function tellSite(msg) { if (window.parent !== window) { try { window.parent.postMessage(msg, location.origin); } catch (e) {} } }
@@ -646,6 +646,7 @@
     catch (e) { throw { code: 'upstream' }; }
     var ses = (await sb.auth.getSession()).data.session;
     if (!ses) throw { code: 'sign_in' };
+    UID = ses.user && ses.user.id || '';
     if (!p.league) { // no league in the address: use the signed-in user's current ESPN league
       var row = (await sb.from('user_state').select('state').maybeSingle()).data;
       var S = row && row.state, src = S && S.real && S.real.src;

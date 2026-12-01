@@ -38,22 +38,27 @@
     try {
       var src = S && S.real && S.real.src;
       if (src && src.type === 'espn' && src.league) return String(src.league);
+      if (src) return '';   // a Sleeper (or other) league is on screen: it has no recap yet, so never borrow another league's
       var e = ((S && S.leagues) || []).find(function (x) { return /^espn:/.test(x.key); });
       return e ? e.key.slice(5) : '';
     } catch (x) { return ''; }
   }
   function seenKey() { var l = myLeague(); return l ? l + ':' + season() : ''; }
-  function localSeen() { try { return JSON.parse(localStorage.getItem(SEEN_LS) || '{}') || {}; } catch (e) { return {}; } }
+  /* The browser copy is shared by everyone who signs in on this browser, so each entry says whose it is
+     ({ t: time, u: user id }) and only counts for that user. Older entries without a user never unlock anything. */
+  function uid() { return (typeof USER !== 'undefined' && USER && USER.id) || ''; }
+  function localAll() { try { return JSON.parse(localStorage.getItem(SEEN_LS) || '{}') || {}; } catch (e) { return {}; } }
+  function localMine(k) { var v = localAll()[k], u = uid(); return !!(u && v && typeof v === 'object' && v.u === u); }
   function acctSeen() { try { return (typeof acctGet === 'function' && acctGet('recapSeen', null)) || {}; } catch (e) { return {}; } }
   function markSeen(k) {
-    if (!k) return;
-    var l = localSeen(); if (!l[k]) { l[k] = Date.now(); try { localStorage.setItem(SEEN_LS, JSON.stringify(l)); } catch (e) {} }
-    var a = acctSeen(); if (!a[k] && typeof acctSet === 'function') { var n = {}; for (var x in a) n[x] = a[x]; n[k] = l[k]; try { acctSet('recapSeen', n); } catch (e) {} }
+    var u = uid(); if (!k || !u) return;
+    var l = localAll(); if (!localMine(k)) { l[k] = { t: Date.now(), u: u }; try { localStorage.setItem(SEEN_LS, JSON.stringify(l)); } catch (e) {} }
+    var a = acctSeen(); if (!a[k] && typeof acctSet === 'function') { var n = {}; for (var x in a) n[x] = a[x]; n[k] = l[k].t || Date.now(); try { acctSet('recapSeen', n); } catch (e) {} }
   }
   function unlockedNow() {
     var k = seenKey(); if (!k) return false;
-    var a = !!acctSeen()[k], l = !!localSeen()[k];
-    if (a !== l) markSeen(k);   // one copy has it and the other does not: bring them level
+    var a = !!acctSeen()[k], l = localMine(k);
+    if (a !== l) markSeen(k);   // one copy has it and the other does not: bring them level (the browser copy only counts if it is this user's)
     return a || l;
   }
 
@@ -335,6 +340,7 @@
     var f = q('.rc-clip'), mine = f && e.source === f.contentWindow;
     if (d.rc === 'clip') {
       if (!mine) return;
+      if (d.ok && !d.sample && String(d.league) !== ownLeague()) return;   // a late word from the league that was on screen before a switch
       if (d.ok) {
         T.mine = !d.sample; badge();
         T.data = d.data || null; T.dataKey = d.sample ? '' : String(d.league); saveVis();
