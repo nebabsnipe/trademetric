@@ -2518,6 +2518,32 @@ body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="rec
 .mode-pill .mp-dot{width:7px;height:7px;border-radius:50%;background:#5BB8FF;box-shadow:0 0 0 3px rgba(91,184,255,.18)}
 .mode-pill[data-mode="in"] .mp-dot{background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 22%,transparent)}
 
+/* ---- The TradeMetric row look: shared by Rankings (js/offseason.js) and offseason News (js/offnews.js) ----
+   Tokens: rows 10px/12px padding with a 1px var(--line) divider, hover and open rows on var(--surface-2), boxes with a
+   10px radius. Tier bars are near-black (lifted grey on the dark theme) in Kanit italic. Numbers in IBM Plex Mono. */
+:root{--tm-row-pad-y:10px;--tm-row-pad-x:12px;--tm-row-line:var(--line);--tm-row-hover:var(--surface-2);--tm-row-open:var(--surface-2);
+  --tm-tier-bg:#0B0C0E;--tm-tier-ink:#F2F3F5;--tm-tier-muted:#8D939C;--tm-tier-pad:6px 14px;--tm-why-pad:4px 16px 18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tm-tier-bg:#1F2327}}
+:root[data-theme="dark"]{--tm-tier-bg:#1F2327}
+.tm-box{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.tablebox.tm-table{max-height:none;overflow:auto hidden}
+.tm-table th{position:sticky;top:0;z-index:1}
+.tm-table th.c,.tm-table td.c{text-align:center}
+.tm-table td{padding:var(--tm-row-pad-y) var(--tm-row-pad-x)}
+/* the header row, for lists that aren't tables (same as a table th) */
+.tm-head{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);padding:9px var(--tm-row-pad-x) 8px;border-bottom:1px solid var(--tm-row-line)}
+.tm-row{cursor:pointer}
+.tm-row:hover td,div.tm-row:hover,article.tm-row:hover{background:var(--tm-row-hover)}
+.tm-row.open td,div.tm-row.open,article.tm-row.open{background:var(--tm-row-open);border-bottom-color:transparent}
+.tm-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tm-rk{font:600 13px var(--f-mono);color:var(--muted)}
+.tm-num{font:700 15px var(--f-mono)}
+.tm-tierbar,.tm-table td.tm-tierbar{background:var(--tm-tier-bg)!important;color:var(--tm-tier-ink);font-family:var(--f-display);font-style:italic;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:var(--tm-tier-pad)}
+.tm-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+/* the open panel under a row */
+.tm-why,.tm-table td.tm-why{background:var(--tm-row-open);padding:var(--tm-why-pad);white-space:normal}
+.tm-why h4{margin:6px 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
 /* shared */
 .tmo-pl{display:inline-flex;align-items:center;gap:11px;min-width:0;vertical-align:middle}
 .tmo-pos{display:inline-grid;place-items:center;width:32px;height:22px;border-radius:5px;font:700 10.5px/1 var(--f-body);letter-spacing:.04em;color:#fff;flex-shrink:0}
@@ -2591,23 +2617,11 @@ body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="rec
 
 /* Rankings */
 .tmo-rank-hero{margin-bottom:18px}
-.tmo-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .tmo-toolbar input[type=search]{flex:1 1 220px;max-width:320px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px}
-.tablebox.tmo-table{max-height:none;overflow:auto hidden}
 .tmo-table table{min-width:860px}
-.tmo-table th{position:sticky;top:0;z-index:1}
-.tmo-table th.c,.tmo-table td.c{text-align:center}
-.tmo-table td{padding:10px 12px}
-.tmo-row{cursor:pointer}
-.tmo-row:hover td{background:var(--surface-2)}
-.tmo-row.open td{background:var(--surface-2);border-bottom-color:transparent}
-.tmo-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.tmo-rkc{font:600 13px var(--f-mono);color:var(--muted);width:44px}
-.tmo-tier td{background:#0B0C0E!important;color:#F2F3F5;font-family:var(--f-display);font-style:italic;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:6px 14px}
-[data-theme="dark"] .tmo-tier td{background:#1F2327!important}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tmo-tier td{background:#1F2327!important}}
+.tmo-rkc{width:44px}
 .tmo-sc{width:200px}
-.tmo-sc b{font:700 15px var(--f-mono);margin-left:10px;vertical-align:middle}
+.tmo-sc b{margin-left:10px;vertical-align:middle}
 .tmo-bar{display:inline-block;vertical-align:middle;width:110px;height:7px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .tmo-bar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .tmo-tag{margin-left:10px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:5px;vertical-align:middle}
@@ -2618,9 +2632,7 @@ body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="rec
 .tmo-foot{margin:14px 2px 0;max-width:90ch}
 
 /* the "why" panel under a row */
-.tmo-why td{background:var(--surface-2);padding:4px 16px 18px;white-space:normal}
 .tmo-why-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
-.tmo-why h4{margin:6px 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .tmo-wb{display:grid;grid-template-columns:150px 1fr 34px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
 .tmo-wb .tmo-bar{width:100%;height:8px}.tmo-wb b{font:600 13px var(--f-mono);text-align:right}
 .tmo-bar.c i{background:#2F74E0}.tmo-bar.m i{background:#8A929C}.tmo-bar.t i{background:var(--accent)}
@@ -2707,6 +2719,7 @@ body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
   .tmo-table th:nth-child(5),.tmo-table td:nth-child(5),.tmo-table th:nth-child(6),.tmo-table td:nth-child(6),.tmo-table th:nth-child(8),.tmo-table td:nth-child(8){display:none}
   .tmo-sc{width:auto}.tmo-sc .tmo-bar{display:none}.tmo-sc b{margin:0}
   .tmo-tag{display:none}
+  :root{--tm-row-pad-y:9px;--tm-row-pad-x:7px;--tm-tier-pad:9px 7px;--tm-why-pad:9px 7px}
   .tmo-table td,.tmo-table th{padding:9px 7px}
   .tmo-table th:nth-child(7),.tmo-table td:nth-child(7){display:none}
   .tmo-unlock{padding:0 14px}.tmo-unlock span{white-space:normal}
@@ -2722,7 +2735,7 @@ body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
   .tmo-nm b{font-size:13.5px}
   .tmo-rkc{width:auto}
   .tmo-why-in,.tmo-facts{grid-template-columns:1fr}.tmo-wb{grid-template-columns:110px 1fr 30px}
-  .tmo-toolbar .seg{width:100%;overflow-x:auto}
+  .tm-toolbar .seg{width:100%;overflow-x:auto}
   .tmo-why-in{gap:18px}
   body.mode-off .nav .pro-tab{display:none}
   body.mode-off .nav,body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -2745,54 +2758,123 @@ body.signed-out.mode-off[data-tab="news"] .mode-pill{display:inline-flex}
 /* the in-season big-play banners and corner chips never show in offseason mode */
 body.mode-off .tmn-stage,body.mode-off .tmn-chips{display:none}
 
-.ofn-phase,.hero .ofn-phase{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;font-weight:600;color:var(--ink);line-height:1.35}
-.ofn-phase i{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.ofn .tmn-sec+.tmn-sec{margin-top:26px}
-.ofn-card .tmn-right{display:inline-flex;align-items:center;gap:8px}
-.ofn-card .star{font-size:15px}
-.ofn-team{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface-3);color:var(--ink);font:700 11.5px/1 var(--f-mono);letter-spacing:.02em}
-/* the Pro impact line under a story */
-.ofn-imp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;padding-top:9px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--ink)}
-.ofn-imp-k{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-.ofn-imp small{color:var(--muted);font-size:11.5px}
-.ofn-imp .tmo-diff{font-size:11px;padding:3px 6px}
-.ofn-imp .tmo-out{height:22px;font-size:11.5px}
-.ofn-imp.lock{color:var(--muted)}.ofn-imp.lock svg{color:var(--accent);flex:0 0 auto}
-.ofn-imp.lock b{color:var(--ink);margin-right:4px}.ofn-imp.lock a{margin-left:auto;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap}
-.ofn-imp.lock a:hover{text-decoration:underline}
+/* layout: on desktop a rail (title, countdown, tabs) beside the lists; under 900px the rail becomes the page header */
+.ofn-lay{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;align-items:start;padding-top:6px}
+.ofn-side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 92px);display:flex;flex-direction:column;gap:18px}
+.ofn-main{display:flex;flex-direction:column;gap:18px;min-width:0}
+/* the countdown to the next phase of the calendar */
+.ofn-cd{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
+.ofn-cd-k{font-family:var(--f-display);font-style:italic;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;line-height:1.2}
+.ofn-cd-n{display:flex;align-items:baseline;gap:6px;margin-top:6px}.ofn-cd-n .tm-num{font-size:30px;line-height:1}
+.ofn-cd-n small{font-size:13px;font-weight:600;color:var(--muted)}
+.ofn-cd-d{font-size:12px;color:var(--muted)}
+/* tabs: the Rankings segmented filter, stacked in the rail */
+.seg.ofn-tabs{flex-direction:column;align-self:stretch;border-radius:18px}
+.ofn-tabs button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}
+.ofn-n{font:600 11px/1 var(--f-mono);color:var(--muted)}
+/* a list: header row, a tier bar per day, story rows */
+.ofn-g{display:grid;grid-template-columns:57px 40px minmax(0,1fr) 96px;column-gap:11px;align-items:center}
+.ofn-list .tm-head .ofn-hd{grid-column:2/4}.ofn-list .tm-head .r{text-align:right}
+.ofn-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--tm-row-line)}
+.ofn-bar-ph{display:inline-flex;align-items:center;gap:10px;color:var(--tm-tier-muted);font-size:12px;white-space:nowrap}
+.ofn-bar-ph::before{content:"";width:28px;height:1px;background:currentColor;opacity:.6}
+.ofn-row{padding:var(--tm-row-pad-y) var(--tm-row-pad-x);border-bottom:1px solid var(--tm-row-line)}
+.ofn-list>.ofn-row:last-child,.ofn-list>.ofn-why:last-child{border-bottom:0}
+/* the follow marker sits where the rank number sits on a Rankings row */
+.ofn-dot{justify-self:end;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.ofn-row.mine .ofn-dot{background:var(--accent)}
+.ofn-row.lg .ofn-dot{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--muted) 70%,transparent)}
+.ofn-mid{display:flex;flex-direction:column;gap:3px;min-width:0;line-height:1.2}
+.ofn-l1{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.ofn-nm{font-weight:650;font-size:14px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ofn-l1 .md-rkfav{margin-left:0}
+.ofn-l2{display:flex;align-items:center;gap:6px;min-width:0;height:17px;font-size:12px;color:var(--muted);white-space:nowrap}
+.ofn-l2 .ofn-kind{display:none}
+.ofn-tt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ofn-role{font:700 10.5px/1 var(--f-mono);color:var(--ink);background:var(--surface-3);padding:3px 5px;border-radius:4px}
+.ofn-kind{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface-3);padding:3px 7px;border-radius:5px;line-height:1.2}
+.ofn-kind[class*=" k-"]{border-left:2px solid var(--k);padding-left:6px;border-radius:2px 5px 5px 2px}
+.ofn-kind.k-mv{--k:#6E8199}.ofn-kind.k-out{--k:#A2A7AE}.ofn-kind.k-bad{--k:#C46B6A}
+.ofn-rk{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}
+.tm-num.z{color:var(--muted)}
+.ofn-chg{display:inline-flex;align-items:center;gap:3px;font:600 11px/1 var(--f-mono);white-space:nowrap;color:var(--muted)}
+.ofn-chg i{font-style:normal;font-size:9px}.ofn-chg.up{color:var(--good)}.ofn-chg.dn{color:var(--bad)}
+/* a team tile for a coaching change: the jersey tile's shape in the team's colors */
+.ofn-tile{display:grid;place-items:center;width:40px;height:40px;border-radius:23.4%;background:var(--tb,var(--surface-3));color:var(--tf,var(--muted));font:italic 800 13px/1 var(--f-display);letter-spacing:.02em;box-shadow:0 1px 1px rgba(0,0,0,.18)}
+.ofn-tile.dk{box-shadow:0 0 0 1px var(--tm-ring)}
+/* the open panel */
+.ofn-why{border-bottom:1px solid var(--tm-row-line)}
+.tmo-why-in.one{grid-template-columns:minmax(0,1fr)}
+.ofn-pts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.5;max-width:62ch}
+.ofn-pts li::marker{color:var(--muted)}
+.ofn-desc{margin:0;font-size:14px;line-height:1.55;max-width:62ch}
+.ofn-route{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ofn-route i{font-style:normal;color:var(--muted)}
+.ofn-why .ofn-route{margin-top:12px}
+.tmo-tm.solo{border-radius:5px}.tmo-tm.solo.dk{border-radius:5px}
+.ofn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:12px 0 0;font-size:12px;color:var(--muted)}
+.ofn-meta .tmo-link{font-size:12px;margin-left:auto}
+.ofn-minis,.ofn-fol-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ofn-mini{display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px}
+.ofn-mini .tmo-jy{width:26px;height:26px}.ofn-mini b{font-weight:650}
+.ofn-mini em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:99px}
+.ofn-mini button{appearance:none;border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:0 2px}.ofn-mini button:hover{color:var(--bad)}
+/* loading rows */
+.ofn-sk .ofn-sk-j{width:40px;height:40px;border-radius:23.4%}
+.ofn-sk .ofn-mid .skel:first-child{width:46%;height:14px}.ofn-sk .ofn-mid .skel:last-child{width:72%;height:11px}
+.ofn-sk .ofn-rk .skel{width:28px;height:15px}
+/* empty states and the quiet line */
+.ofn-note{padding:24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ofn-note p{margin:0;color:var(--muted);max-width:56ch}
+.ofn-note .btn{text-decoration:none}.ofn-note a.btn:not(.accent){color:var(--ink)}
+.ofn-quiet{margin:-6px 2px 0;font-size:13px;color:var(--muted)}
 /* Following */
-.ofn-fol{display:flex;flex-direction:column;gap:14px}
-.ofn-fol-chips{display:flex;flex-wrap:wrap;gap:8px}
-.ofn-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 8px 5px 5px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:13px}
-.ofn-chip small{color:var(--muted);font-size:11px}
-.ofn-chip em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:99px}
-.ofn-chip button{appearance:none;border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:0 3px}.ofn-chip button:hover{color:var(--bad)}
-.ofn-fol-add input{width:100%;max-width:360px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px}
-.ofn-q-res{list-style:none;margin:8px 0 0;padding:0;max-width:460px;display:flex;flex-direction:column}
-.ofn-q-res li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid var(--line)}.ofn-q-res li:first-child{border-top:0}
-.ofn-q-res li>span{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}.ofn-q-res small{color:var(--muted);font-size:11.5px}
-.ofn-q-res em{font-style:normal;font-size:12px;font-weight:600;color:var(--good)}
-/* Moves */
-.ofn-pos{margin:2px 0 4px;align-self:flex-start}
-.ofn-mv-h,.ofn-mv{display:grid;grid-template-columns:62px minmax(0,1.3fr) minmax(0,1.2fr) 70px 110px;align-items:center;gap:12px}
-.ofn-mv-h{padding:0 14px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ofn-mv-h span:nth-child(4){text-align:right}
-.ofn-mvs{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
-.ofn-mv{padding:11px 14px;border-top:1px solid var(--line)}.ofn-mv:first-child{border-top:0}
-.ofn-mv.tap{cursor:pointer}.ofn-mv.tap:hover{background:var(--surface-2)}.ofn-mv:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.ofn-mv-d{font:600 12px var(--f-mono);color:var(--muted)}
-.ofn-mv-k{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ofn-mv-r{text-align:right;font:600 13px var(--f-mono)}
-.ofn-mv-src{justify-self:end;font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}.ofn-mv-src:hover{color:var(--accent)}
-.ofn-none{padding:18px 2px}
+.ofn-fol .ofn-fol-chips{padding:14px var(--tm-row-pad-x)}
+.ofn-fol-add{margin:0}
+.ofn-q-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:var(--tm-row-pad-y) var(--tm-row-pad-x);border-bottom:1px solid var(--tm-row-line)}
+.ofn-q-row:last-child{border-bottom:0}
+.ofn-q-row em{font-style:normal;font-size:12px;font-weight:600;color:var(--good)}
+.ofn-q-none{margin:0;padding:24px;text-align:center;color:var(--muted)}
+/* Moves: a sibling of the Rankings table */
+.ofn-mv-note{font-size:12.5px}
+.ofn-mt table{min-width:0}
+.ofn-dc{width:64px}
+.ofn-mvc{width:30%}
+.ofn-mvc .ofn-route{font-size:13px}
+#ofn-q-res:empty{display:none}
+.ofn-read{margin-left:10px;font-size:11.5px;font-weight:600;color:var(--muted);text-decoration:none;white-space:nowrap}.ofn-read:hover{color:var(--accent)}
+.ofn-rkc{width:84px}.ofn-cc{width:84px}
+.ofn-rchg,.ofn-pdate{display:none}
+.ofn-pdate{font-style:normal}
+.ofn-lk{display:inline-flex;color:var(--muted);opacity:.7}.ofn-lk svg{width:12px;height:12px}
+.ofn-nr td{color:var(--muted)}
+@media (max-width:900px){
+  .ofn-lay{display:block}
+  .ofn-side{position:static;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px}
+  .ofn-cd{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 14px}
+  .ofn-cd-n{margin:0}.ofn-cd-n .tm-num{font-size:17px}.ofn-cd-n small{font-size:12px}
+  .ofn-cd-d{margin-left:auto}
+  .seg.ofn-tabs{flex-direction:row;align-self:flex-start;border-radius:99px}
+}
 @media (max-width:700px){
   /* phone bottom bar in offseason: Home · Rankings · News · More */
   body.mode-off .nav,body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="news"],[data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ofn-mv-h{display:none}
-  .ofn-mv{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who rank" "move date";gap:6px 10px}
-  .ofn-mv>.tmo-pl{grid-area:who}.ofn-mv-r{grid-area:rank}.ofn-mv-k{grid-area:move}.ofn-mv-d{grid-area:date;justify-self:end;font-size:11px}
-  .ofn-mv-src{display:none}
-  .ofn-imp.lock a{margin-left:0}
+  /* rows follow the Rankings phone rules: the jersey shrinks to 28px (shared rule above) before anything drops */
+  .ofn-g{grid-template-columns:14px 28px minmax(0,1fr) auto;column-gap:7px}
+  .ofn-dot{margin-right:0}
+  .ofn-tile{width:28px;height:28px;font-size:10px}
+  .ofn-sk .ofn-sk-j{width:28px;height:28px}
+  .ofn-l1 .ofn-kind{display:none}.ofn-l2 .ofn-kind{display:inline-block}
+  .ofn-nm{font-size:13.5px}.ofn-l1{gap:6px}
+  .ofn-bar-ph::before{width:14px}
+  .ofn-why .tmo-why-in{gap:18px}
+  .ofn-mv-note{display:none}
+  .ofn-mt th:nth-child(1),.ofn-mt td:nth-child(1):not(.tm-tierbar),.ofn-mt th:nth-child(5),.ofn-mt td:nth-child(5){display:none}
+  .ofn-mt td:nth-child(2){white-space:normal;width:100%;max-width:0;padding-left:5px;padding-right:2px}
+  .ofn-mt td:nth-child(2) .tmo-pl{display:flex;max-width:100%}.ofn-mt .tmo-nm{flex:1}
+  .ofn-mt td,.ofn-mt th{padding:9px 7px}
+  .ofn-pdate{display:inline}.ofn-prk{display:none}
+  .ofn-mvc{width:auto}.ofn-mvc .ofn-route{gap:4px;font-size:12px}.ofn-read{display:none}
+  .ofn-rkc{width:auto}.ofn-rchg{display:block;margin-top:4px}.ofn-rchg .tmo-diff{font-size:11px;padding:3px 5px}
 }
 
 /* ===== Trade deadline notifications (js/deadline.js) =====

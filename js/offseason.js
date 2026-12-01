@@ -128,8 +128,12 @@ function tmoPctW(x){return +(x*100).toFixed(1)+'%'}
 function tmoDiff(d){if(!d)return '<span class="tmo-diff z">—</span>';return `<span class="tmo-diff ${d>0?'up':'dn'}" title="${d>0?'TradeMetric ranks him '+d+' spots higher than the market':'TradeMetric ranks him '+(-d)+' spots lower than the market'}">${d>0?'▲':'▼'} ${Math.abs(d)}</span>`}
 /* the position|team chip: position half in the position colors, team half in the team's main color (TEAM_COLORS in
    js/teams.js). No team or an unknown one: "FA" in muted text on the grey surface. */
-function tmoChip(pos,t){const c=t&&typeof TEAM_COLORS!=='undefined'?TEAM_COLORS[t]:null;
-  return `<span class="tmo-chip"><span class="tmo-pos p-${esc(pos)}">${esc(pos)}</span>${c?`<span class="tmo-tm${teamDark(t)?' dk':''}" style="--tb:${c.bg};--tf:${c.fg}">${esc(t)}</span>`:'<span class="tmo-tm fa">FA</span>'}</span>`}
+function tmoTeam(t,cls){const c=t&&typeof TEAM_COLORS!=='undefined'?TEAM_COLORS[t]:null;cls=cls?' '+cls:'';
+  return c?`<span class="tmo-tm${cls}${teamDark(t)?' dk':''}" style="--tb:${c.bg};--tf:${c.fg}">${esc(t)}</span>`:`<span class="tmo-tm fa${cls}">FA</span>`}
+function tmoChip(pos,t){return `<span class="tmo-chip"><span class="tmo-pos p-${esc(pos)}">${esc(pos)}</span>${tmoTeam(t)}</span>`}
+/* the follow star on a player row (Rankings and offseason News): signed in only */
+function tmoStar(id,n){if(!tmoSignedIn()||typeof S==='undefined'||!S)return '';const on=(S.following||[]).includes(id);
+  return `<button type="button" class="md-rkfav${on?' on':''}" data-md-fav="${id}" data-n="${esc(n)}" aria-pressed="${on}" title="${on?'Favorite. Click to remove':'Add to favorites: his news comes first and he is starred in your mock drafts'}" aria-label="${on?'Remove from favorites':'Add to favorites'}">${on?'★':'☆'}</button>`}
 /* the jersey tile (jersey() in js/app.js, offseason style), with the News injury badge when he's ruled out */
 function tmoJy(p){if(typeof jersey!=='function')return '';let m=null;try{m=typeof tmnInjMark==='function'?tmnInjMark(p.id):null}catch(e){}
   const c=typeof TEAM_COLORS!=='undefined'&&TEAM_COLORS[p.t],n=typeof NUM!=='undefined'?NUM[p.id]:null;
@@ -204,7 +208,7 @@ function renderOffHome(){
 /* ---------- Rankings ---------- */
 function renderTmRank(){
   const el=document.getElementById('tm-rank');if(!el)return;const R=tmoRows(),pro=tmoIsPro();
-  const signed=tmoSignedIn()&&typeof S!=='undefined'&&!!S,favs=new Set(signed?S.following||[]:[]);
+  const signed=tmoSignedIn()&&typeof S!=='undefined'&&!!S;
   let L=TMO.pos==='ALL'?R.slice():R.filter(o=>o.pos===TMO.pos);
   tmoTiers(L);
   if(TMO.view!=='all')L=L.filter(o=>o.tag===TMO.view);
@@ -212,30 +216,30 @@ function renderTmRank(){
   const filtered=TMO.view!=='all'||TMO.q,shown=filtered?L:L.slice(0,TMO.limit);
   const seg=(attr,cur,opts)=>opts.map(([v,l])=>`<button type="button" data-${attr}="${v}" aria-pressed="${v===cur}">${l}</button>`).join('');
   const rows=shown.map(o=>{
-    const tierRow=!filtered&&o.tierStart?`<tr class="tmo-tier"><td colspan="8">Tier ${o.tier}</td></tr>`:'';
+    const tierRow=!filtered&&o.tierStart?`<tr class="tm-tier"><td class="tm-tierbar" colspan="8">Tier ${o.tier}</td></tr>`:'';
     const open=TMO.open===o.id;
-    return tierRow+`<tr class="tmo-row${open?' open':''}" data-tmo-row="${o.id}" tabindex="0" aria-expanded="${open}">
-      <td class="r tmo-rkc">${o.rank}</td>
-      <td>${tmoName(o)}${o.tag?`<span class="tmo-tag ${o.tag}">${o.tag==='sleeper'?'Sleeper':'Bust'}</span>`:''}${signed?`<button type="button" class="md-rkfav${favs.has(o.id)?' on':''}" data-md-fav="${o.id}" data-n="${esc(o.n)}" aria-pressed="${favs.has(o.id)}" title="${favs.has(o.id)?'Favorite. Click to remove':'Add to favorites: his news comes first and he is starred in your mock drafts'}" aria-label="${favs.has(o.id)?'Remove from favorites':'Add to favorites'}">${favs.has(o.id)?'★':'☆'}</button>`:''}</td>
-      <td class="tmo-sc"><span class="tmo-bar"><i style="width:${Math.max(4,o.score).toFixed(1)}%"></i></span><b>${o.score.toFixed(1)}</b></td>
+    return tierRow+`<tr class="tm-row tmo-row${open?' open':''}" data-tmo-row="${o.id}" tabindex="0" aria-expanded="${open}">
+      <td class="r tm-rk tmo-rkc">${o.rank}</td>
+      <td>${tmoName(o)}${o.tag?`<span class="tmo-tag ${o.tag}">${o.tag==='sleeper'?'Sleeper':'Bust'}</span>`:''}${signed?tmoStar(o.id,o.n):''}</td>
+      <td class="tmo-sc"><span class="tmo-bar"><i style="width:${Math.max(4,o.score).toFixed(1)}%"></i></span><b class="tm-num">${o.score.toFixed(1)}</b></td>
       <td class="r">${tmoDiff(o.diff)}</td>
       <td class="r num">${o.cRank}</td>
       <td class="r num">${o.mRank}</td>
       <td class="c"><span class="tmo-grade g-${o.grade[0]}">${o.grade}</span></td>
       <td class="r num">${o.g?o.ppg.toFixed(1):'—'}</td></tr>`+
-      (open?`<tr class="tmo-why"><td colspan="8">${tmoWhy(o,pro)}</td></tr>`:'');
+      (open?`<tr class="tmo-why"><td class="tm-why" colspan="8">${tmoWhy(o,pro)}</td></tr>`:'');
   }).join('');
   el.innerHTML=`
   <div class="hero tmo-rank-hero">
     <div><div class="kicker">Offseason · ${tmoUpdated()}</div><h1>TradeMetric Rankings</h1>
     <p>Half-PPR redraft. Ranked by TM Score, our blend of expert consensus, the market and TradeMetric's opportunity model. Select a player to see why.</p></div>
   </div>
-  <div class="tmo-toolbar">
+  <div class="tm-toolbar tmo-toolbar">
     <div class="seg" role="group" aria-label="Position">${seg('tmo-pos',TMO.pos,[['ALL','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']])}</div>
     <div class="seg" role="group" aria-label="Show">${seg('tmo-view',TMO.view,[['all','Everyone'],['sleeper','Sleepers'],['bust','Busts']])}</div>
     <input type="search" id="tmo-q" placeholder="Search players or teams" value="${esc(TMO.q)}" aria-label="Search players or teams">
   </div>
-  <div class="tablebox tmo-table"><table>
+  <div class="tablebox tm-table tmo-table"><table>
     <thead><tr><th class="r">#</th><th>Player</th><th title="TradeMetric Score, 0 to 100">TM Score</th><th class="r" title="How many spots higher (▲) or lower (▼) we rank him than the market">vs Market</th><th class="r" title="Expert consensus rank">Experts</th><th class="r" title="Market rank (average draft position)">Market</th><th class="c" title="Opportunity grade at his position: volume, role, age, depth chart and offense">Opp.</th><th class="r" title="Half-PPR points per game this season">2026 Pts/G</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="8" class="note" style="padding:24px">No players match.</td></tr>'}</tbody></table></div>
   ${!filtered&&L.length>shown.length?`<div class="rank-more"><button class="btn" type="button" data-tmo-more>Show ${Math.min(50,L.length-shown.length)} more</button></div>`:''}

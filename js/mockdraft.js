@@ -648,8 +648,8 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-md-form]'
   if(k==='chat'){const inp=f.querySelector('input'),text=inp.value.trim();if(!text)return;inp.value='';mdApi('chat',{room:MD.room.id,text}).then(j=>{if(j.ok){MD.room.chat=j.chat;mdPaintSide();mdPing()}else mdFail(j)})}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='md-q'){MD.ui.q=t.value;MD.ui.limit=80;mdPaintPool()}
   if(t.id==='md-clock-r'){const V=t.dataset.mdVals.split(',').map(Number),v=V[+t.value];MD.ui.set.clock=v;t.style.setProperty('--p',(100*t.value/(V.length-1))+'%');const l=v?v+' seconds':'No limit';t.setAttribute('aria-valuetext',l);const o=document.getElementById('md-clock-v');if(o)o.textContent=l}});
-/* the favorite star on the Rankings page */
-document.addEventListener('click',e=>{const b=e.target.closest('[data-md-fav]');if(!b)return;e.preventDefault();e.stopPropagation();mdFavToggle(b.dataset.mdFav,b.dataset.n||'He');if(typeof renderTmRank==='function'&&document.body.dataset.tab==='tmrank')renderTmRank()},true);
+/* the favorite star on Rankings and offseason News rows */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-md-fav]');if(!b)return;e.preventDefault();e.stopPropagation();mdFavToggle(b.dataset.mdFav,b.dataset.n||'He');if(typeof renderTmRank==='function'&&document.body.dataset.tab==='tmrank')renderTmRank();if(typeof ofnRepaint==='function'&&document.body.dataset.tab==='news')ofnRepaint()},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='md-hide'){MD.ui.hide=t.checked;mdPaintPool();return}
   const k=t.dataset&&t.dataset.mdChange;if(!k)return;
   if(k==='slot')MD.ui.set.slot=+t.value;if(k==='team'){MD.ui.team=+t.value;mdPaintSide()}if(k==='res'){MD.ui.res=+t.value;mdRender()}});
