@@ -276,3 +276,4 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - Clicking out of the video at any point (anywhere outside the frame, or closing the full recap) unlocks the side cards and pauses the video.
 - The unlock plays a subtle reveal: nearest cards first, each un-blurring and settling into place. Their own league loads in the frame the next time they press play.
 - Works for any league (or none yet); it's saved to the account so it stays unlocked on every device.
+- **Sleeper league on screen (owner's call, 2026-12-01):** Sleeper has no recap yet, so when a Sleeper league is picked the Recap tab uses the user's saved ESPN league instead of the sample. Their own recap plays and Save photo / Save video show. When Sleeper recaps are built, the Sleeper league should be used instead.

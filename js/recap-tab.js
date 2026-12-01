@@ -39,7 +39,7 @@
     try {
       var src = S && S.real && S.real.src;
       if (src && src.type === 'espn' && src.league) return String(src.league);
-      if (src) return '';   // a Sleeper (or other) league is on screen: it has no recap yet, so never borrow another league's
+      // a Sleeper (or other) league is on screen: Sleeper has no recap yet, so use the user's saved ESPN league (owner's call, 2026-12-01)
       var e = ((S && S.leagues) || []).find(function (x) { return /^espn:/.test(x.key); });
       return e ? e.key.slice(5) : '';
     } catch (x) { return ''; }
