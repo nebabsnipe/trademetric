@@ -15,12 +15,12 @@
 // The stories come from the same outlets as api/news.js. Outlet and site names never go into the take.
 
 import { createHash } from 'node:crypto';
+import { betaOn } from './_plan.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { API_KEY, ESPN_TEAM, collect, getText, parseRSS, parseESPN, norm, similar, moveOf, FLUFF, RUMOR, askClaude, lastErr, cleanLine } from './news.js';
 
-/* BETA: keep in step with TMO_BETA_PRO in js/offseason.js. While true every signed-in account counts as Pro. */
-const BETA_PRO = true;
+/* BETA: follows the one switch, TM_BETA_PRO in Vercel (api/_plan.js). While it is on every signed-in account counts as Pro. */
 const SUPA_URL = process.env.SUPABASE_URL || 'https://rltmfnmgbfgecbaevfvc.supabase.co';
 const SUPA_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_AFX79aKgqorAx3zgOyKatw_o_3_ERWG';
 const SUPA_SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -48,8 +48,8 @@ async function userOf(req) {
     if (r.ok) {
       const u = await r.json();
       if (u && u.id) {
-        v = { id: u.id, pro: BETA_PRO };
-        if (!BETA_PRO) {
+        v = { id: u.id, pro: betaOn() };
+        if (!v.pro) {
           const p = await fetch(`${SUPA_URL}/rest/v1/profiles?id=eq.${u.id}&select=plan`, { headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok } });
           const rows = p.ok ? await p.json() : []; v.pro = !!(rows[0] && rows[0].plan && rows[0].plan !== 'free');
         }
