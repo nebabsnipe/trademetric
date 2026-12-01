@@ -1,5 +1,6 @@
 /* ===== Teams & colors ===== */
-const TC={ARI:['#97233F','#FFB612','#fff'],ATL:['#A71930','#000000','#fff'],BAL:['#241773','#9E7C0C','#fff'],BUF:['#00338D','#C60C30','#fff'],CAR:['#0085CA','#101820','#fff'],CHI:['#0B162A','#C83803','#fff'],CIN:['#FB4F14','#000000','#fff'],CLE:['#311D00','#FF3C00','#fff'],DAL:['#003594','#869397','#fff'],DEN:['#FB4F14','#002244','#fff'],DET:['#0076B6','#B0B7BC','#fff'],GB:['#203731','#FFB612','#fff'],HOU:['#03202F','#A71930','#fff'],IND:['#002C5F','#A2AAAD','#fff'],JAX:['#006778','#D7A22A','#fff'],KC:['#E31837','#FFB81C','#fff'],LV:['#000000','#A5ACAF','#fff'],LAC:['#0080C6','#FFC20E','#fff'],LAR:['#003594','#FFA300','#fff'],MIA:['#008E97','#FC4C02','#fff'],MIN:['#4F2683','#FFC62F','#fff'],NE:['#002244','#C60C30','#fff'],NO:['#D3BC8D','#101820','#101820'],NYG:['#0B2265','#A71930','#fff'],NYJ:['#125740','#000000','#fff'],PHI:['#004C54','#A5ACAF','#fff'],PIT:['#FFB612','#101820','#101820'],SF:['#AA0000','#B3995D','#fff'],SEA:['#002244','#69BE28','#fff'],TB:['#D50A0A','#34302B','#fff'],TEN:['#0C2340','#4B92DB','#fff'],WAS:['#5A1414','#FFB612','#fff']};
+/* [main, second, number] per team, from the shared TEAM_COLORS map (js/teams.js) */
+const TC=Object.fromEntries(Object.entries(TEAM_COLORS).map(([t,c])=>[t,[c.bg,c.trim,teamNumColor(c)]]));
 const NFL=Object.keys(TC);
 const tcVars=t=>{const c=TC[t]||['#333','#666','#fff'];return `--c1:${c[0]};--c2:${c[1]};--ct:${c[2]}`};
 
@@ -934,13 +935,15 @@ const jyLum=hex=>{const n=parseInt(hex.slice(1),16);return (.299*(n>>16)+.587*(n
 /* trim that stands out on the base: the team's second color unless it's too close, then white or near-black */
 const jyTrim=(c1,c2)=>Math.abs(jyLum(c1)-jyLum(c2))>.18?c2:(jyLum(c1)>.5?'#101820':'#ffffff');
 const jyLast=n=>String(n).replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i,'').split(/\s+/).slice(-1)[0].toUpperCase();
-function jersey(p,lg){const [c1,c2,ct]=TC[p.t]||['#3a3f47','#8a919c','#fff'],tr=jyTrim(c1,c2),id='jy'+(JY_ID++),n=NUM[p.id];
-  const L=p.pos==='DST'?p.t:n!=null&&n>=0&&n<100?String(n):initials(p.n),nm=p.pos==='DST'?'DEFENSE':jyLast(p.n);
+/* o.off (offseason screens): no team or an unknown team is a plain grey jersey with no trim, and no known number shows
+   his position (WR, RB...) in place of initials */
+function jersey(p,lg,o){const fa=!!(o&&o.off)&&!TC[p.t],[c1,c2,ct]=fa?['#7E848D',null,'#fff']:TC[p.t]||['#3a3f47','#8a919c','#fff'],tr=fa?'#5B6068':jyTrim(c1,c2),id='jy'+(JY_ID++),n=NUM[p.id];
+  const L=p.pos==='DST'?p.t:n!=null&&n>=0&&n<100?String(n):o&&o.off?p.pos:initials(p.n),nm=p.pos==='DST'?'DEFENSE':jyLast(p.n);
   const fs=L.length>2?(lg?24:28):L.length>1?(lg?36:42):(lg?38:46),y=lg?(L.length>2?46:53):(L.length>2?46:54);
   return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><clipPath id="${id}"><rect width="64" height="64" rx="15"/></clipPath>
 <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${jyShade(c1,.1)}"/><stop offset="1" stop-color="${jyShade(c1,-.3)}"/></linearGradient></defs>
-<g clip-path="url(#${id})"><rect width="64" height="64" fill="url(#${id}g)"/><path d="M0 0h64v9Q32 3 0 9z" fill="${jyShade(c1,-.3)}"/><path d="M24 0Q32 5 40 0" fill="none" stroke="${tr}" stroke-width="2.6"/>
-<path d="M0 12L10 6M0 17L11 11M64 12L54 6M64 17L53 11" stroke="${tr}" stroke-width="2.6"/>
+<g clip-path="url(#${id})"><rect width="64" height="64" fill="url(#${id}g)"/><path d="M0 0h64v9Q32 3 0 9z" fill="${jyShade(c1,-.3)}"/>${fa?'':`<path d="M24 0Q32 5 40 0" fill="none" stroke="${tr}" stroke-width="2.6"/>
+<path d="M0 12L10 6M0 17L11 11M64 12L54 6M64 17L53 11" stroke="${tr}" stroke-width="2.6"/>`}
 ${lg?`<text x="32" y="${L.length>2?19.5:18.5}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="${nm.length>11?4.6:nm.length>9?5.4:6.6}" letter-spacing="1.2" fill="${ct}">${esc(nm)}</text>`:''}
 <text x="32" y="${y}" text-anchor="middle" font-family="Kanit,Arial,sans-serif" font-weight="800" font-size="${fs}" fill="${ct}" stroke="${tr}" stroke-width="${lg?2.2:2}" paint-order="stroke">${esc(L)}</text></g>
 <rect x=".6" y=".6" width="62.8" height="62.8" rx="14.5" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1.2"/></svg>`}
