@@ -5,7 +5,8 @@
    follows the card that is playing: when the clip moves on, the whole row slides one step. It can also be moved by
    hand (arrows, sideways scroll, drag or swipe, arrow keys), which pauses the clip on the card that lands in the middle.
    Under the frame is one see-through button that opens the full slideshow. Until the recap has been watched once the
-   frame plays a sample league and the side previews are blurred and locked.
+   frame plays a sample league and the side previews are blurred and locked. Opening the recap unlocks them; the reveal
+   plays once the user comes back out of it.
    Drawn by renderProTab (js/offseason.js) through rcTabRender. Styles: css/recap-tab.css. The recap page's side of the
    conversation is in js/recap.js (search for TAB and MINI). */
 (function () {
@@ -162,7 +163,7 @@
     root.dataset.state = u ? 'unlocked' : 'locked';
     badge();
     q('.rc-again-t').textContent = u ? 'Watch again' : 'Watch your recap';
-    q('.rc-hint').textContent = u ? 'Scroll or pick any card to jump in.' : 'Watch once to unlock every card.';
+    q('.rc-hint').textContent = u ? 'Scroll or pick any card to jump in.' : 'Open your recap to unlock every card.';
     saveVis();
     place();
   }
@@ -364,16 +365,21 @@
     }
   });
 
-  /* the one-time unlock, played when the user comes back from watching: the blur lifts off the side cards left to right and the locks fade out */
+  /* the one-time unlock, played when the user comes back out of the recap: the cards nearest the frame open first and
+     the outer ones follow, each un-blurring, fading up and settling a few pixels into place while its lock fades out */
   function unlock() {
     T.fresh = false; T.noReal = '';
     if (T.unlocked || !unlockedNow()) return;
-    var root = q('.rc-tab'), sides = qa('.rc-side:not([data-off])'), stepMs = reduce() ? 0 : 80;
-    sides.sort(function (a, b) { return +a.dataset.d - +b.dataset.d; });
-    sides.forEach(function (b, i) { b.style.setProperty('--d', i * stepMs + 'ms'); });
+    var root = q('.rc-tab'), sides = qa('.rc-side:not([data-off])'), stepMs = reduce() ? 0 : 140;
+    sides.forEach(function (b) { b.style.setProperty('--d', (Math.abs(+b.dataset.d) - 1) * stepMs + 'ms'); });
+    var span = reduce() ? 0 : (Math.max.apply(null, sides.map(function (b) { return Math.abs(+b.dataset.d); }).concat(1)) - 1) * stepMs + 800;
+    if (span) root.classList.add('rc-revealing');
     T.unlocked = true; paint();
-    /* their own league takes over the frame once the blur has lifted */
-    setTimeout(function () { qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); }); if (T.el && T.el.isConnected && root.isConnected) setClip(); }, sides.length * stepMs + 700);
+    /* their own league takes over the frame once the cards have opened */
+    setTimeout(function () {
+      root.classList.remove('rc-revealing'); qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); });
+      if (T.el && T.el.isConnected && root.isConnected) setClip();
+    }, span);
   }
 
   document.addEventListener('click', function (e) {
