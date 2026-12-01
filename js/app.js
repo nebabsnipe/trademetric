@@ -1037,23 +1037,68 @@ function lineupAlerts(LU){if(!LU||!S||!myTeam())return [];const out=[],app=luApp
     const sp=pj(id),b=best(x,id);if(!b)return;const bp=pj(b);
     if(bp>=sp+LU_GAP&&bp>=sp*LU_X){used.add(b);out.push({i,kind:'bench',k:`lu-${WEEK}-${i}-bench-${id}-${b}`,start:id,sub:b,msg:`Start ${byId[b].n} over ${x.p.n} at ${lab} in ${app} (${f1(bp)} vs ${f1(sp)} projected).`})}});
   return out}
+/* ===== My Team top: a stepper (lineup, pickup, kickoff) and three boxes: lineup swaps, best pickups, win chance.
+   TradeMetric can't change a lineup in the league app, so swaps are shown ready to make there. */
+const TM_ST={O:'Out',IR:'IR',SUS:'Suspended',PUP:'PUP'};
+const TM_CLOCK='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function tmKickoff(LU){if(!LIVE||LIVE.week!==WEEK||!LIVE.games)return null;
+  const gs=[...new Set(LU.slots.filter(x=>x.p).map(x=>x.p.t))].map(t=>LIVE.games[t]).filter(Boolean);
+  if(gs.some(g=>g.state==='in'))return {live:true};
+  const nx=gs.filter(g=>g.state==='pre'&&g.start&&Date.parse(g.start)>Date.now()).map(g=>Date.parse(g.start)).sort((a,b)=>a-b)[0];return nx?{at:nx}:null}
+/* the best 2-4 free agents for this team; kickers and defenses are left to the waiver page */
+function tmPicks(){let rows=[];try{rows=waiverList()}catch(e){return []}
+  return rows.filter(r=>r.p.pos!=='K'&&r.p.pos!=='DST'&&r.score>=.6&&Math.max(r.gW,r.g)>=.5).slice(0,4)}
+/* win chance now, and after the suggested swaps plus the top pickup (only players whose games haven't started; never lower than now) */
+function tmLineStats(slots){const f=pickVal(WEEK);let m=0,v=0;slots.forEach(s=>{if(!s.p)return;const x=f(s.p.id),l=liveOf(s.p.id),rf=l?(l.state==='post'?0:l.rem):1;m+=x;v+=(CV[s.p.pos]*x*rf)**2});return {m,sd:Math.sqrt(v)||1,lu:{slots}}}
+function tmWin(me,LU,LA,picks){const oid=oppOf(S.me,WEEK);if(!oid)return null;
+  const O=teamById(oid),A=weekLine(me.players,WEEK,S.me),B=weekLine(O.players,WEEK,oid),now=lineP(A,B,WEEK);
+  const slots=A.lu.slots.map(x=>({...x}));LA.forEach(a=>{if(a.sub&&slots[a.i])slots[a.i].p=byId[a.sub]});
+  const f=pickVal(WEEK),pk=picks[0]&&picks[0].p,elig=x=>x.el||ELIG[x.label]||[x.label];
+  if(pk&&!kickedOff(pk.id)){let w=-1;slots.forEach((x,i)=>{if(elig(x).includes(pk.pos)&&(!x.p||!kickedOff(x.p.id))&&(w<0||(slots[w].p?f(slots[w].p.id):0)>(x.p?f(x.p.id):0)))w=i});
+    if(w>=0&&f(pk.id)>(slots[w].p?f(slots[w].p.id):0))slots[w].p=pk}
+  const after=lineP(tmLineStats(slots),B,WEEK);return {now,after:Math.max(now,after)}}
+function tmGauge(now,after){const L=157.08,up=Math.round(after*100)-Math.round(now*100)>=1,arc='M10 62 A50 50 0 0 1 110 62';
+  return `<div class="tm-g"><svg class="tm-gauge" viewBox="0 0 120 70" aria-hidden="true"><path d="${arc}" class="t"/>${up?`<path d="${arc}" class="g" style="stroke-dasharray:${(after*L).toFixed(1)} 400"/>`:''}<path d="${arc}" class="n" style="stroke-dasharray:${(now*L).toFixed(1)} 400"/></svg>
+    <div class="tm-gv">${wpPct(up?after:now)}</div>${up?`<div class="tm-gs">${wpPct(now)} now</div>`:''}</div>`}
+function tmLineupBox(LA,LU){const app=luApp(),pj=id=>G[id]?G[id].projNext||0:0;
+  if(!LA.length)return `<div class="tm-box tm-lu ok"><div class="tm-k">Lineup<span class="tm-pill ok">✓ Set</span></div><div class="tm-big num">${f1(LU.total)}</div><div class="tm-sub">Projected · ${LU.real?'your lineup':'best lineup'}</div></div>`;
+  const rows=LA.slice(0,3).map(a=>{const o=byId[a.start],b=a.sub&&byId[a.sub],s=stOf(a.start);
+    const tag=a.kind==='bye'?'Bye':a.kind==='bench'?`${f1(pj(a.start))} projected`:(TM_ST[s]||'Out')+(o.inj?' · '+o.inj:'');
+    const g=b?pj(a.sub)-(a.kind==='bench'?pj(a.start):0):0;
+    return `<div class="tm-lr"><button class="tm-pl tm-o" data-open="${o.id}">${av(o,'sm')}<span><em>${esc(o.n)}</em><i class="${a.kind==='bench'?'':'inj'}">${esc(tag)}</i></span></button><span class="tm-arr" aria-hidden="true">→</span>`+
+      (b?`<button class="tm-pl" data-open="${b.id}">${av(b,'sm')}<span><em>${esc(b.n)}</em><i>${b.pos} · ${b.t}</i></span></button><b class="num tm-gain">+${f1(g)}</b>`:`<span class="tm-pl"><span><em>No backup</em><i>Pick up a player</i></span></span><b></b>`)+`</div>`}).join('');
+  const inj=LA.find(a=>a.kind==='out');
+  return `<div class="tm-box tm-lu"><div class="tm-k">Lineup<span class="tm-pill">Swap in ${esc(app)}</span></div>${rows}${inj?`<button class="tm-act ghost" data-open="${inj.start}">View injury status →</button>`:''}</div>`}
+function tmPickBox(picks){
+  if(!picks.length)return `<div class="tm-box tm-pk"><div class="tm-k">Best pickups</div><p class="tm-empty">No free agent beats your roster right now.</p><button class="tm-act ghost" data-goto="waivers">See the waiver wire →</button></div>`;
+  return `<div class="tm-box tm-pk"><div class="tm-k">Best pickups</div>${picks.map(r=>`<button class="tm-pr" data-open="${r.p.id}">${av(r.p,'sm')}<span><em>${esc(r.p.n)}</em><i>${r.p.pos} · ${r.p.t}</i></span><b class="num tm-gain">+${f1(r.gW>=.5?r.gW:r.g)}</b></button>`).join('')}<button class="tm-act" data-goto="waivers">Review pickups →</button></div>`}
+function renderTodo(me,LU,LA,started){const picks=started?[]:tmPicks(),w=tmWin(me,LU,LA,picks),k=tmKickoff(LU),s1=!LA.length,s2=!picks.length;
+  const st=(done,n,txt)=>`<div class="tm-st${done?' on':''}"><b>${done?'✓':n}</b><span>${txt}</span></div>`;
+  const end=k&&k.live?`<div class="tm-st end live"><b><span class="live-dot on"></span></b><span>Games are live</span></div>`
+    :`<div class="tm-st end"><b>${TM_CLOCK}</b><span>${k&&k.at?'Kickoff '+new Date(k.at).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Week '+WEEK}</span></div>`;
+  $('tm-steps').innerHTML=st(s1,1,s1?'Lineup set':'Fix your lineup')+`<div class="tm-ln${s1?' on':''}"></div>`+st(s2,2,s2?'No pickups needed':'Add a pickup')+`<div class="tm-ln${s1&&s2?' on':''}"></div>`+end;
+  $('team-tiles').innerHTML=tmLineupBox(LA,LU)+tmPickBox(picks)+`<div class="tm-box tm-wc"><div class="tm-k">Win chance</div>${w?tmGauge(w.now,w.after):'<p class="tm-empty">No game this week.</p>'}</div>`;
+  bgGlowState(k&&k.live?'live':s1&&s2?'set':'act')}
+/* background light: moves to a new spot every 30 minutes, leans a little toward the mouse, and tints with the week's state */
+const BG_SPOTS=[[78,95,60],[22,8,42],[50,64,36],[88,70,96],[12,34,26],[62,40,82]];
+function bgGlowSpot(){const r=document.documentElement,sp=BG_SPOTS[Math.floor(Date.now()/18e5)%BG_SPOTS.length];
+  ['--g1x','--g2x','--g3x'].forEach((v,i)=>r.style.setProperty(v,sp[i]+'%'));
+  clearTimeout(bgGlowSpot.t);bgGlowSpot.t=setTimeout(bgGlowSpot,18e5-Date.now()%18e5+500)}
+function bgGlowState(k){document.documentElement.dataset.glow=k}
+(function(){bgGlowSpot();const g=document.getElementById('bg-glow');
+  if(!g||!matchMedia('(pointer:fine)').matches||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let raf=0,mx=0,my=0;
+  addEventListener('mousemove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;if(!raf)raf=requestAnimationFrame(()=>{raf=0;g.style.transform=`translate3d(${(mx*40).toFixed(1)}px,${(my*18).toFixed(1)}px,0)`})},{passive:true})})();
 function renderTeam(){
   const me=myTeam(),st=teamStats(),mine=st.rows.find(r=>r.T.id===S.me),RL=realLineup(S.me);
   const IRS=irState(me),act=activeOf(me);
   const LU=myLineup(me,RL),LA=lineupAlerts(LU),flag=new Set(LA.map(a=>a.i));
   const started=LU.slots.filter(x=>x.p&&liveOf(x.p.id)),actual=sum(started,x=>liveOf(x.p.id).pts);
   $('team-title').textContent=me.name;$('team-kicker').textContent=`${S.league.name||'My League'} · Week ${WEEK}`;
-  const sim=simulate();const byes=me.players.filter(id=>!G[id].next).length,tags=me.players.filter(id=>G[id].tag).length;
-  const weak=weakList(mine)[0];
-  $('team-tiles').innerHTML=(started.length?`<div class="tile hot"><div class="lab">Week ${WEEK} score <span class="live-dot${LIVE&&LIVE.live?' on':''}"></span></div><div class="val num">${f1(actual)}</div><div class="sub">Projected ${f1(LU.total)} · ${started.length} of ${LU.slots.filter(x=>x.p).length} playing or done</div></div>`
-     :`<div class="tile hot"><div class="lab">Week ${WEEK} projection</div><div class="val num">${f1(LU.total)}</div><div class="sub">${LU.real?'Your lineup':'Optimal lineup'}</div></div>`)+`
-   <div class="tile"><div class="lab">Playoff odds</div><div class="val">${sim?pct(sim[S.me].playoff):'-'}</div><div class="sub">Record ${recTxt(S.me)} · power rank #${mine.rank}</div></div>
-   <div class="tile"><div class="lab">Weakest spot</div><div class="val">${weak}</div><div class="sub">${sgn(mine.rel[weak])} pts/wk vs. league average</div></div>
-   <div class="tile"><div class="lab">Byes and alerts</div><div class="val">${byes}<span class="muted" style="font-size:20px"> / ${tags}</span></div><div class="sub">Players on bye · buy/sell alerts</div></div>`;
+  renderTodo(me,LU,LA,started.length>0);
   const row=(label,p,i)=>p?`<div class="lrow${flag.has(i)?' lu-flag':''}" data-open="${p.id}"><span class="slot">${label}</span><div class="pl">${avInj(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${p.id}">${esc(p.n)}</button>${tagHtml(p.id,label!=='BN')}${irPill(p.id,IRS)}</span><span class="psub">${p.pos}${V.posRank[p.id]} · ${liveOf(p.id)?liveTxt(p.id)+(liveOf(p.id).state==='post'?'':' live'):oppHtml(p.id)}</span></div></div>${lprojHtml(p.id)}</div>`
     :`<div class="lrow${flag.has(i)?' lu-flag':''}" style="cursor:default"><span class="slot">${label}</span><span class="empty">Empty. Add a player who fits this slot.</span><span></span></div>`;
   $('lineup').innerHTML=LU.slots.map((s,i)=>row(s.label,s.p,i)).join('');
-  const lb=$('lu-alert');if(lb){lb.hidden=!LA.length;lb.innerHTML=LA.map(a=>`<p class="lu-a" role="status"><i aria-hidden="true">!</i><span>${esc(a.msg)}</span></p>`).join('')}
+  const lb=$('lu-alert');if(lb)lb.hidden=true;
   $('lineup-total').textContent=f1(started.length?actual:LU.total);$('lineup-total-lab').textContent=started.length?'Score so far':LU.real?'Projected total · your lineup':'Projected total';$('lineup-total-sub').textContent=started.length?'proj '+f1(LU.total):'';
   $('bench').innerHTML=LU.bench.length?LU.bench.map(id=>row('BN',byId[id])).join(''):'<p class="empty">No bench players yet.</p>';
   renderIR(me,IRS);
@@ -1726,12 +1771,12 @@ function renderMatchup(){const el=$('matchup');const oid=oppOf(S.me,WEEK);
     const k=`${x.p?x.p.id:'-'}|${o&&o.p?o.p.id:'-'}`,was=prev[k];seen[k]=[ga,gb];const from=(was&&(was[0]!==ga||was[1]!==gb))?` data-gs-to="${ga||'none'} ${gb||'none'}"`:'';
     const ca=was&&was[0]!==ga?was[0]:ga,cb=was&&was[1]!==gb?was[1]:gb;
     return `<tr class="${i>=MU_PEEK?'mu-more ':''}${ca?'gsa-'+ca:''} ${cb?'gsb-'+cb:''}"${from}><td>${x.p?plCell(x.p,sub(x.p.id),1):'<span class="empty">Empty</span>'}</td>${cell(x.p&&x.p.id,a,a>=b,'r')}<td class="mu-slot">${x.label}</td>${cell(o&&o.p&&o.p.id,b,b>a,'')}<td>${o&&o.p?plCell(o.p,sub(o.p.id),1):'<span class="empty">Empty</span>'}</td></tr>`}).join('');
-  MU_GS=seen;
+  MU_GS=seen;el.style.setProperty('--ca',teamColor(S.me));el.style.setProperty('--cb',versusColor(teamColor(S.me),teamColor(oid)));
   el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} matchup</h2>${muStatus(A,Bm)}</div>
    <div class="mu-head"><div class="mu-team"><span class="mu-name"><i class="tsq" style="background:${teamColor(S.me)}"></i>${esc(me.name)}</span><span class="note">${recTxt(S.me)}</span><b class="num">${f1(anyLive?aA:A.m)}</b>${anyLive?`<span class="mu-proj">proj ${f1(A.m)}</span>`:''}</div>
     <div class="mu-mid"><div class="mu-pct">${wpPct(pw)}</div><div class="note">chance you win</div></div>
     <div class="mu-team r"><span class="mu-name"><i class="tsq" style="background:${teamColor(oid)}"></i>${esc(O.name)}</span><span class="note">${recTxt(oid)}</span><b class="num">${f1(anyLive?aB:Bm.m)}</b>${anyLive?`<span class="mu-proj">proj ${f1(Bm.m)}</span>`:''}</div></div>
-   <div class="mu-bar"><i style="width:${pw*100}%;background:${teamColor(S.me)}"></i><i style="width:${(1-pw)*100}%;background:${versusColor(teamColor(S.me),teamColor(oid))}"></i></div>
+   <div class="mu-bar"><i style="width:${pw*100}%;background:${teamColor(S.me)};--c:${teamColor(S.me)}"></i><i style="width:${(1-pw)*100}%;background:${versusColor(teamColor(S.me),teamColor(oid))};--c:${versusColor(teamColor(S.me),teamColor(oid))}"></i></div>
    <div class="mu-peek${MU_ALL||nSlots<=MU_PEEK?' open':''}" id="mu-peek"><div class="mu-peek-h">Position by position</div><div class="mu-legend" aria-hidden="true"><span class="gs-up">Yet to play</span><span class="gs-live">Playing</span><span class="gs-done">Done</span></div><div class="mu-counts"><span>You: ${cnt(A.lu.slots)}</span><span><span class="cn-full">${esc(O.name)}</span><span class="cn-short">Opp</span>: ${cnt(Bm.lu.slots)}</span></div><div class="mu-table"><table><thead><tr><th>You</th><th class="r">${anyLive?'Pts':'Proj'}</th><th style="text-align:center">Slot</th><th>${anyLive?'Pts':'Proj'}</th><th>${esc(O.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${nSlots>MU_PEEK?`<button type="button" class="mu-all" data-mu-all aria-expanded="${MU_ALL}" aria-controls="mu-peek">${MU_ALL?'Show fewer':`See all ${nSlots} positions`}<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>`;if(el.querySelector("tr[data-gs-to]")){void getComputedStyle(el.querySelector("tr[data-gs-to] td")).backgroundColor;el.offsetHeight;muGsFlip()}}
 /* matchup peek: the first few slots, then "See all N positions" opens the rest */
