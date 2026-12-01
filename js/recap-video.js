@@ -5,7 +5,8 @@
    beatdown) -> manager grade. Only scenes with real data are included.
 
    window.rcVideo.make(data)        opens the "making your video" sheet, records, then offers Save / Share
-   window.rcVideo.frame(data, ms)   draws one frame and returns the canvas (used for checks) */
+   window.rcVideo.frame(data, ms)   draws one frame and returns the canvas (used for checks)
+   The clip is drawn from one clock (milliseconds), so it can also be made frame by frame: see js/recap-video-save.js. */
 (function () {
   var W = 1080, H = 1920, FPS = 30;
   var KANIT = 'Kanit, "Arial Narrow", Arial, sans-serif', INTER = 'Inter, system-ui, Arial, sans-serif';
@@ -170,7 +171,7 @@
     for (var i = 0; i < L.length; i++) { try { if (MediaRecorder.isTypeSupported(L[i])) return L[i]; } catch (e) { } }
     return null;
   }
-  function record(D, canvas, onProgress, ctl) {
+  function record(D, canvas, onProgress, ctl, after) {   // after(x): an extra layer drawn on every frame (the Recap tab's Save video adds its footer)
     return new Promise(function (resolve, reject) {
       var type = mime(); if (!type || !canvas.captureStream) return reject(new Error('unsupported'));
       var SC = scenes(D), x = canvas.getContext('2d'), stream = canvas.captureStream(FPS), chunks = [], rec;
@@ -178,12 +179,12 @@
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onerror = function () { reject(new Error('record')); };
       rec.onstop = function () { stream.getTracks().forEach(function (t) { t.stop(); }); if (ctl.cancelled) return reject(new Error('cancelled')); resolve(new Blob(chunks, { type: type.split(';')[0] })); };
-      drawFrame(x, SC, 0); rec.start(250);
+      drawFrame(x, SC, 0); if (after) after(x); rec.start(250);
       var t0 = performance.now();
       (function tick() {
         if (ctl.cancelled) { try { rec.stop(); } catch (e) { } return; }
         var t = performance.now() - t0;
-        drawFrame(x, SC, t); onProgress(clamp(t / SC.total));
+        drawFrame(x, SC, t); if (after) after(x); onProgress(clamp(t / SC.total));
         if (t >= SC.total + 250) { try { rec.stop(); } catch (e) { reject(e); } return; }
         requestAnimationFrame(tick);
       })();
@@ -224,5 +225,6 @@
       el.querySelector('.rcv-bar').hidden = true; q('btns').innerHTML = '<button type="button" class="rcv-b" data-rcv-act="done">Close</button>';
     });
   }
-  window.rcVideo = { make: make, scenes: scenes, supported: function () { return !!mime(); }, frame: function (D, t) { var c = canvasFor(); drawFrame(c.getContext('2d'), scenes(D), t); return c; } };
+  /* draw and record are used by js/recap-video-save.js (Save video on the Recap tab): draw(x, scenes, ms) paints one frame of the clip */
+  window.rcVideo = { make: make, scenes: scenes, draw: drawFrame, record: record, supported: function () { return !!mime(); }, frame: function (D, t) { var c = canvasFor(); drawFrame(c.getContext('2d'), scenes(D), t); return c; } };
 })();

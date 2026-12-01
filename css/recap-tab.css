@@ -87,6 +87,39 @@
 .rc-again:active{transform:scale(.97)}
 .rc-again:focus-visible{outline:2px solid rgba(var(--rc-g),.4);outline-offset:2px}
 
+/* Save video sits beside Watch again: the same glass, the same height, 12px apart. Working shows the progress and a small x to cancel. */
+.rc-acts{display:flex;align-items:center;justify-content:center;gap:12px;flex:none;max-width:calc(100vw - 32px)}
+.rc-savev-w{position:relative;display:flex;flex:none}
+.rc-savev-w[hidden]{display:none}
+.rc-savev{appearance:none;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;min-width:176px;height:48px;padding:0 22px;border-radius:99px;
+  border:1px solid rgba(var(--rc-g),.14);background:rgba(var(--rc-g),.06);color:var(--rc-ink);font:600 15px Inter,var(--f-body);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);box-shadow:inset 0 1px 0 rgba(var(--rc-g),.08);
+  transition:background-color .2s,border-color .2s,transform .15s}
+.rc-savev:hover{background:rgba(var(--rc-g),.1);border-color:rgba(var(--rc-g),.22)}
+.rc-savev:active{transform:scale(.97)}
+.rc-savev:focus-visible,.rc-savev-x:focus-visible{outline:2px solid rgba(var(--rc-g),.4);outline-offset:2px}
+.rc-savev-i{flex:none;width:18px;height:18px;display:grid;place-items:center}
+.rc-savev-i>*{grid-area:1/1;transition:opacity .18s,transform .18s}
+.rc-savev-ok,.rc-savev-ring{opacity:0}
+.rc-savev-ok{transform:scale(.6)}
+.rc-savev-ring{width:16px;height:16px;border-radius:50%;border:1.75px solid rgba(var(--rc-g),.22);border-top-color:var(--rc-ink);box-sizing:border-box}
+@keyframes rc-vspin{to{transform:rotate(360deg)}}
+.rc-savev[data-state="busy"]{cursor:default;padding-right:50px}
+.rc-savev[data-state="busy"]:hover{background:rgba(var(--rc-g),.06);border-color:rgba(var(--rc-g),.14)}
+.rc-savev[data-state="busy"]:active{transform:none}
+.rc-savev[data-state="busy"] .rc-savev-dl,.rc-savev[data-state="done"] .rc-savev-dl{opacity:0;transform:scale(.6)}
+.rc-savev[data-state="busy"] .rc-savev-ring{opacity:1;animation:rc-vspin .8s linear infinite}
+.rc-savev[data-state="done"] .rc-savev-ok{opacity:1;transform:none}
+/* cancel: a small x at the right end of the pill, with a full-size tap area */
+.rc-savev-x{appearance:none;position:absolute;right:2px;top:2px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--rc-ink);opacity:.6;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background-color .15s}
+.rc-savev-x[hidden]{display:none}
+.rc-savev-x:hover{opacity:1;background:rgba(var(--rc-g),.08)}
+/* the small glass message: "Saved", or that it could not be saved */
+.rc-vtoast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:60;transform:translate(-50%,8px);padding:10px 16px;border-radius:99px;white-space:nowrap;font:600 13px/1 Inter,var(--f-body);color:var(--rc-ink);
+  background:rgba(var(--rc-g),.06);border:1px solid rgba(var(--rc-g),.14);box-shadow:inset 0 1px 0 rgba(var(--rc-g),.08);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s}
+.rc-vtoast[hidden]{display:none}
+.rc-vtoast.rc-on{opacity:1;transform:translate(-50%,0)}
+
 .rc-hint{margin:-4px 0 0;color:#a1a1aa;font-size:13.5px;text-align:center;text-wrap:balance}
 
 /* this tab uses less of the page's top and bottom space, so the whole screen fits without scrolling */
@@ -100,9 +133,13 @@ body[data-tab="recap"].rc-on main{padding-block:18px 24px}
   .rc-rail::before{width:460px;height:520px}
   .rc-track{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
   .rc-hint{padding:0 20px}
+  /* the two buttons stack, Watch again on top; the frame gives up the height of the second one */
+  .rc-acts{flex-direction:column}
+  .rc-savev{width:220px;max-width:calc(100vw - 32px)}
+  .rc-tab.rc-has-save{--rc-vh:min(clamp(300px,calc(100vh - 432px),600px),calc((100vw - 132px) * 844 / 390))}
 }
 @media (prefers-reduced-motion:reduce){
-  .rc-side,.rc-prev,.rc-lock,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip{transition:none!important}
+  .rc-side,.rc-prev,.rc-lock,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip,.rc-savev,.rc-savev-i>*,.rc-vtoast{transition:none!important}
   .rc-again:hover .rc-again-i{transform:none}
   .rc-shake{animation:none}
 }

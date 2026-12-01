@@ -14,10 +14,12 @@
     ['waivers', 'Waiver wire'], ['timelapse', 'Season timelapse'], ['bestWeeks', 'Best weeks'], ['beatdown', 'Biggest beatdown'], ['clutch', 'Clutch'], ['share', 'Your recap card']];
   var LOCK = '<svg class="rc-lock" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var REPLAY = '<svg class="rc-again-i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
+  var SAVE_I = '<span class="rc-savev-i"><svg class="rc-savev-dl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 15.5V18a1.5 1.5 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 18v-2.500"/></svg><svg class="rc-savev-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.200 4.200L18.500 8"/></svg><i class="rc-savev-ring"></i></span>';
+  var CLOSE_I = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
   var CHEV = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var reduce = function () { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; };
   var T = { el: null, cards: CARDS, cur: 0, unlocked: false, clip: null, mine: false, fresh: false, noReal: '', inView: true, io: null, paused: false,
-    data: null, dataKey: null, drag: null, going: false, wheel: 0, wheelAt: 0 };
+    data: null, dataKey: null, drag: null, going: false, wheel: 0, wheelAt: 0, save: null };   // save: the video being made or waiting for one more tap ({ ctl } or { blob, name })
   var SEEN_LS = 'tm-recap-seen';   // this browser's copy of "watched", so the screen does not flash the locked look on load
 
   function season() { var n = new Date(); return n.getMonth() >= 7 ? n.getFullYear() : n.getFullYear() - 1; }
@@ -67,8 +69,8 @@
   function post(msg) { var f = T.el && q('.rc-clip'); try { if (f && f.contentWindow) f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
   /* the clip only runs while it can be seen: not when the browser tab is hidden, the frame is off screen, another site
      tab is showing or the slideshow is open on top */
-  function sync() { post({ rc: 'hold', on: !!(document.hidden || !T.inView || !live() || isOpen()) }); }
-  function badge() { var b = q('.rc-badge b'); if (b) b.textContent = T.mine ? 'Your league' : 'Sample league'; }
+  function sync() { post({ rc: 'hold', on: !!(document.hidden || !T.inView || !live() || isOpen() || (T.save && T.save.ctl)) }); }
+  function badge() { var b = q('.rc-badge b'); if (b) b.textContent = T.mine ? 'Your league' : 'Sample league'; saveVis(); }
   /* the side previews ask for the recap the clip already loaded, so it is only fetched once (called by js/recap.js) */
   window.rcTabData = function (league) { return T.data && T.dataKey === String(league || '') ? T.data : null; };
 
@@ -122,10 +124,17 @@
         '</div>' +
         '<button class="rc-arrow" type="button" data-rc-move="1" aria-label="Next card">' + CHEV('M9.5 5.5L16 12l-6.5 6.5') + '</button>' +
       '</div>' +
-      '<button class="rc-again" type="button">' + REPLAY + '<span class="rc-again-t"></span></button>' +
+      /* under the frame: Watch again, and (once the recap has been watched) Save video beside it */
+      '<div class="rc-acts">' +
+        '<button class="rc-again" type="button">' + REPLAY + '<span class="rc-again-t"></span></button>' +
+        '<span class="rc-savev-w" hidden><button class="rc-savev" type="button" data-state="idle">' + SAVE_I + '<span class="rc-savev-t">Save video</span></button>' +
+          '<button class="rc-savev-x" type="button" aria-label="Cancel saving the video" title="Cancel" hidden>' + CLOSE_I + '</button></span>' +
+      '</div>' +
+      '<div class="rc-vtoast" role="status" aria-live="polite" hidden></div>' +
       '<p class="rc-hint"></p>' +
     '</div>';
     T.cur = 0; T.clip = null; T.data = null; T.dataKey = null; T.paused = false; T.going = false; T.drag = null;
+    if (T.save && T.save.ctl) T.save.ctl.cancelled = true; T.save = null;
     var clip = q('.rc-clip'); clip.addEventListener('load', function () { setTimeout(function () { clip.setAttribute('data-on', ''); }, 150); });
     if (T.io) T.io.disconnect();
     T.inView = true; T.io = null;
@@ -142,6 +151,7 @@
     badge();
     q('.rc-again-t').textContent = u ? 'Watch again' : 'Watch your recap';
     q('.rc-hint').textContent = u ? 'Scroll or pick any card to jump in.' : 'Watch once to unlock every card.';
+    saveVis();
     place();
   }
 
@@ -235,6 +245,48 @@
     post({ rc: 'toggle' });
   }
 
+  /* ---------- Save video (js/recap-video-save.js makes the file; this is the button) ----------
+     Only for the user's own league, after the recap has been watched: hidden while locked, and never for the sample league. */
+  function ownData() { return T.unlocked && T.mine && T.data && !T.data.sample ? T.data : null; }
+  function saveVis() {
+    var w = T.el && q('.rc-savev-w'); if (!w) return;
+    var on = !!(ownData() && window.rcVideoSave);
+    if (!on && T.save) { if (T.save.ctl) T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); }
+    w.hidden = !on; q('.rc-tab').classList.toggle('rc-has-save', on);
+  }
+  function saveSet(state, text) {
+    var b = T.el && q('.rc-savev'); if (!b) return;
+    b.dataset.state = state; b.setAttribute('aria-busy', state === 'busy' ? 'true' : 'false');
+    q('.rc-savev-t').textContent = text || (state === 'done' ? 'Saved' : state === 'tap' ? 'Tap to save' : 'Save video');
+    q('.rc-savev-x').hidden = state !== 'busy';
+  }
+  function vToast(msg) {
+    var el = T.el && q('.rc-vtoast'); if (!el) return;
+    el.textContent = msg; el.hidden = false; void el.offsetWidth; el.classList.add('rc-on');
+    clearTimeout(T.toastT); T.toastT = setTimeout(function () { el.classList.remove('rc-on'); setTimeout(function () { if (!el.classList.contains('rc-on')) el.hidden = true; }, 260); }, 2400);
+  }
+  function saveDone(how, made) {
+    if (how === 'tap') { T.save = made; saveSet('tap'); return; }   // the phone wants a fresh tap before it opens the share sheet
+    T.save = null;
+    if (how === 'cancelled') { saveSet('idle'); return; }
+    saveSet('done'); vToast('Saved');
+    setTimeout(function () { if (!T.save) saveSet('idle'); }, 1500);
+  }
+  function saveFail(e) { T.save = null; saveSet('idle'); vToast("Couldn't save. Try again."); window.rcVideoSave.report(e); }
+  function saveVideo() {
+    var V = window.rcVideoSave, D = ownData(); if (!V || !D) return;
+    if (T.save && T.save.blob) { var made = T.save; V.deliver(made.blob, made.name, 'My ' + D.league.year + ' season recap').then(function (how) { saveDone(how === 'tap' ? 'cancelled' : how, made); }, saveFail); return; }
+    if (T.save) return;   // already working: a second click does nothing (the small x cancels)
+    var ctl = { cancelled: false }, title = 'My ' + D.league.year + ' season recap';
+    T.save = { ctl: ctl }; saveSet('busy', 'Saving… 0%');
+    post({ rc: 'hold', on: true });   // the preview rests while the video is made, so the phone has less to do
+    V.make(D, { ctl: ctl, progress: function (p) { if (T.save && T.save.ctl === ctl && T.el) q('.rc-savev-t').textContent = 'Saving… ' + Math.round(p * 100) + '%'; } })
+      .then(function (made) { if (ctl.cancelled) return; return V.deliver(made.blob, made.name, title).then(function (how) { saveDone(how, made); }); })
+      .catch(function (e) { if (ctl.cancelled || (e && e.cancelled)) return; saveFail(e); })
+      .then(function () { if (T.el && T.el.isConnected) sync(); });
+  }
+  function saveCancel() { if (!T.save || !T.save.ctl) return; T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); sync(); }
+
   /* open the slideshow on top of the site (the layer is drawn by js/offseason.js) */
   function openAt(card) { if (isOpen() || typeof tmoRecapOpen !== 'function') return; tmoRecapOpen(card || 1); sync(); }
   function play() { if (T.going || isOpen()) return; T.going = true; openAt(1); }
@@ -262,7 +314,7 @@
       if (!mine) return;
       if (d.ok) {
         T.mine = !d.sample; badge();
-        T.data = d.data || null; T.dataKey = d.sample ? '' : String(d.league);
+        T.data = d.data || null; T.dataKey = d.sample ? '' : String(d.league); saveVis();
         if (d.cards) setCards(d.cards);
         dropMinis(); place(0, true); sync();
       }
@@ -297,6 +349,8 @@
     var t = e.target;
     if (T.dragEnd && Date.now() - T.dragEnd < 350) return;   // the end of a drag is not a click
     if (t.closest('.rc-again') && T.el.contains(t)) { play(); return; }
+    if (t.closest('.rc-savev-x') && T.el.contains(t)) { saveCancel(); return; }
+    if (t.closest('.rc-savev') && T.el.contains(t)) { saveVideo(); return; }
     if (t.closest('.rc-tap') && T.el.contains(t)) { tapClip(e); return; }
     var mv = t.closest('[data-rc-move]');
     if (mv && T.el.contains(mv)) { step(+mv.dataset.rcMove); return; }

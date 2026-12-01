@@ -247,4 +247,15 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - **Phones:** the share sheet opens when the phone can share a file (save to Photos, post); otherwise, and on computers, the file downloads.
 - **States:** working (thin spinning ring, second clicks ignored), done (check for 1.5s and a glass "Saved" message), failed ("Couldn't save. Try again." and the error goes to Sentry, tagged `recap-save`). Sentry is only set up on the main site, so errors are reported when the recap is open on top of the site (the normal way), not on the bare `/recap` address.
 - **Checked** in Chrome at 1280 and 390 with the sample league: cards 3, 8 and 12 saved in about half a second each, no console errors, the tab / side-preview / clip modes unaffected. **Not yet checked on a real iPhone (Safari) or Android phone.**
-- **Part 2 (Save video on the Recap tab):** not started, waiting for the owner to pick an approach.
+- **Part 2 (Save video on the Recap tab):** built, see below.
+
+## Save video on the Recap tab (2026-12-01, owner's request, part 2 of 2)
+
+- **Where:** a glass pill beside Watch again under the frame (same height, 12px apart; stacked on a phone with Watch again on top). Only after the recap has been watched and only while the frame is playing the user's own league. Hidden while locked and never shown for the sample league.
+- **What it saves:** the short highlight reel that `js/recap-video.js` draws (the same clip as the last card's Save video), as `trademetric-recap-<year>.mp4`: 1080x1920, 30 frames a second, H.264, no sound, with the `TradeMetric` / `trademetric.app` footer on every frame. The clip is about 16 seconds (16.2 for a recap with every scene), not exactly 15; its timing was not changed.
+- **How (owner picked the in-browser option):** `js/recap-video-save.js` draws every frame from the clip's clock and hands it to the browser's own H.264 encoder, so it is not recorded while it plays and a slow phone still gets a smooth video. The MP4 file is put together by hand in the same file, so no library was added. Nothing is uploaded and no server function was added.
+- **Fallback:** a browser with no built-in encoder records the clip while it plays instead (MP4 where it can, otherwise WebM, about 16 seconds).
+- **Button states:** `Saving… 40%` with a spinning ring and a small x that cancels; a second click while it works does nothing; a check and a glass "Saved" message when done; "Couldn't save. Try again." and a Sentry report (tagged `recap-save`, `video`) on failure. The frame's preview rests while the video is being made.
+- **Phones:** the share sheet when the phone can share a file, otherwise a download. If making the video took longer than the phone allows between a tap and the share sheet, the button turns into "Tap to save" and one more tap opens it.
+- **The last card's own Save video** (records while it plays, in a sheet) is unchanged.
+- **Checked** in Chrome at 1280 and 390, dark and light, with the sample league's numbers standing in for a real league: a 16.2 second, 486 frame, 1080x1920 H.264 MP4 of about 12 MB that decodes cleanly; about 12 seconds to save on a desktop, about 52 seconds with the processor slowed four times as a stand-in for a phone. **Not yet checked on a real iPhone or Android phone, or with a real league.**
