@@ -455,6 +455,8 @@ function liveNotes(){if(!LIVE||!LIVE.notes)return;NOTES={};
 var ROLLED=false,LASTWK=null;
 function checkRollover(){if(!LIVE||LIVE.week!==WEEK||WEEK>=18)return false;const gs=Object.values(LIVE.games||{});
   const playing=Object.keys(OPP).filter(t=>OPP[t][WEEK]);if(!gs.length||gs.length<playing.length*.9||!gs.every(g=>g.state==='post'))return false;
+  /* the finished week (your matchup and the final scores) stays up for an hour after its last game ends, then the page moves on */
+  const end=+LIVE.doneAt||Math.max(...gs.map(g=>Date.parse(g.start)||0))+3.5*3600e3;if(Date.now()<end+3600e3)return false;
   LASTWK={w:WEEK,games:LIVE.games,st:LIVEST,pts:Object.fromEntries(Object.entries(G).filter(([,g])=>g.live).map(([id,g])=>[id,g.live.pts]))};
   WEEK++;ROLLED=true;LIVE=null;PROJ=null;PROJN=null;setTimeout(loadProj,800);LIVEST={};LIVE_LU=null;PLAT=null;SCHED=null;weekLabels();return true}
 async function loadLive(){

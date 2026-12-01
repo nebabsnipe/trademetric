@@ -85,3 +85,6 @@ Account emails (welcome, league stopped updating) plus update emails with their 
 
 ## Payments (added 2026-11-25, on the `payments` branch, test mode only, NOT live)
 Pro through Stripe: monthly or yearly, 7-day free trial with a card up front, one trial per account ever, 7-day grace after a failed payment with a banner. Stripe's own pages for paying and for card / plan / cancel. Prices are read from Stripe. Billing emails (trial ending in 2 days, receipt, payment failed, yearly renewal 7 days before, cancelled) are always sent. Beta users' deal and the refunds wording are waiting on the owner. Full setup and the go-live checklist: `docs/payments.md`.
+
+## Finished week stays up for an hour (added 2026-12-01)
+When the last game of the week ends (normally Monday night), the site keeps showing that week (your matchup and the final scores) for one hour, then moves on to the next week. Before this it moved on the moment the last game went final. `/api/live` sends the time the week ended (`doneAt`): the first server to see every game final saves it in the shared store so all devices agree; without the store it is worked out from the last kickoff. The hold itself is in `checkRollover()` in `js/app.js`.
