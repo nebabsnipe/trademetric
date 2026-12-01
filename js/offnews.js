@@ -150,7 +150,7 @@ const ofnEmpty=(h,p,btn)=>`<div class="card tmn-empty"><h2>${h}</h2><p class="no
 /* ---------- Moves tab: verified transactions in the TradeMetric top 300, last 30 days ---------- */
 function ofnMoveRow(x){const p=ofnPlayer(x.pid),[lbl,tone]=OFN_KIND[x.kind]||['Move','muted'],R=ofnRanks()[x.pid];if(!p)return '';
   const d=new Date(x.at),when=d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  const who=R?tmoName(R):`<span class="tmo-pl"><span class="tmo-pos p-${esc(p.pos)}">${esc(p.pos)}</span><span class="tmo-nm"><b>${esc(p.n)}</b><small>${x.rank?`Was TM #${x.rank}`:''}</small></span></span>`;
+  const who=R?tmoName(R):tmoWho(p,x.rank?`Was TM #${x.rank}`:'');
   const story=x.url&&!x.pay?`<a class="ofn-mv-src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Read the story">${esc(tmnSrcOf(x))} ↗</a>`:'';
   return `<li class="ofn-mv${R?' tap':''}"${R?` data-ofn-rank="${p.id}" tabindex="0"`:''}><span class="ofn-mv-d">${when}</span>${who}
     <span class="ofn-mv-k"><span class="tmn-lbl ${tone}">${lbl}</span>${ofnRoute(x)}</span><span class="ofn-mv-r num">${R?'#'+R.rank:'—'}</span>${story}</li>`}

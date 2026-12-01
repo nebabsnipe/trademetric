@@ -126,7 +126,17 @@ function tmoRows(){if(!TMO.rows)TMO.rows=tmoBuild();return TMO.rows||[]}
 var TMO_LOCK='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 function tmoPctW(x){return +(x*100).toFixed(1)+'%'}
 function tmoDiff(d){if(!d)return '<span class="tmo-diff z">—</span>';return `<span class="tmo-diff ${d>0?'up':'dn'}" title="${d>0?'TradeMetric ranks him '+d+' spots higher than the market':'TradeMetric ranks him '+(-d)+' spots lower than the market'}">${d>0?'▲':'▼'} ${Math.abs(d)}</span>`}
-function tmoName(o){return `<span class="tmo-pl"><span class="tmo-pos p-${o.pos}">${o.pos}</span><span class="tmo-nm"><b>${esc(o.n)}</b><small>${esc(o.t||'FA')} · ${o.pos}${o.posRank}${o.age1!=null?' · Age '+Math.floor(o.age1):''}</small></span></span>`}
+/* the position|team chip: position half in the position colors, team half in the team's main color (TEAM_COLORS in
+   js/teams.js). No team or an unknown one: "FA" in muted text on the grey surface. */
+function tmoChip(pos,t){const c=t&&typeof TEAM_COLORS!=='undefined'?TEAM_COLORS[t]:null;
+  return `<span class="tmo-chip"><span class="tmo-pos p-${esc(pos)}">${esc(pos)}</span>${c?`<span class="tmo-tm${teamDark(t)?' dk':''}" style="--tb:${c.bg};--tf:${c.fg}">${esc(t)}</span>`:'<span class="tmo-tm fa">FA</span>'}</span>`}
+/* the jersey tile (jersey() in js/app.js, offseason style), with the News injury badge when he's ruled out */
+function tmoJy(p){if(typeof jersey!=='function')return '';let m=null;try{m=typeof tmnInjMark==='function'?tmnInjMark(p.id):null}catch(e){}
+  const c=typeof TEAM_COLORS!=='undefined'&&TEAM_COLORS[p.t],n=typeof NUM!=='undefined'?NUM[p.id]:null;
+  return `<span class="tmo-jy${c&&teamDark(p.t)?' dk':''}" title="${esc((c?p.t:'Free agent')+(n!=null?' · #'+n:''))}">${jersey({id:p.id,n:p.n,pos:p.pos,t:c?p.t:''},false,{off:true})}${m?tmnInjBadge(m):''}</span>`}
+/* jersey, name, then [POS|TEAM] and the rest of the line */
+function tmoWho(p,rest){return `<span class="tmo-pl">${tmoJy(p)}<span class="tmo-nm"><b>${esc(p.n)}</b><small>${tmoChip(p.pos,p.t)}${rest?`<span>${rest}</span>`:''}</small></span></span>`}
+function tmoName(o){return tmoWho(o,`${o.pos}${o.posRank}${o.age1!=null?' · Age '+Math.floor(o.age1):''}`)}
 function tmoUpdated(){const d=window.NFL_DATA&&window.NFL_DATA.rosDate;if(!d)return '';const x=new Date(d+'T12:00:00');return 'Updated '+x.toLocaleDateString('en-US',{month:'short',day:'numeric'})}
 
 /* ---------- Home ---------- */
