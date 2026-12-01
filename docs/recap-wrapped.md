@@ -236,3 +236,15 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - **Phase 3 (not started):** the Save video button in the frame stays hidden. Note: a browser-made "Save video" already exists on the slideshow's last card (`js/recap-video.js`).
 
 - **Planned (owner, 2026-11-25):** the landing screen's layout is approved. Its theme and colours will be changed later to feel more like football. Not started; wait for the owner's direction before restyling.
+
+## Save card (2026-12-01, owner's request, part 1 of 2)
+
+- **Where:** a small round glass button in the slideshow's top bar, between the next arrow and pause (36px circle, 44px tap area, "Save card" label on hover with a mouse). It shows on every card of your own recap. It is hidden in the Recap tab's small previews and for the made-up sample league (on localhost it shows for the sample too, for testing).
+- **When:** dim (35%) until the card on screen has finished animating: entrance animations, count-ups, the stamp, the timelapse's last week, the waiver card's second view. Pressing it pauses autoplay. A paused card can be saved straight away, because the image is always the finished card, never what happens to be on screen.
+- **What it saves:** that card as a 1080x1920 PNG named `trademetric-recap-<year>-<card number>-<card name>.png` (the number is the card's fixed place in the 12, so the share card is always 12). No top bar, arrows or buttons; a small `TradeMetric` / `trademetric.app` footer. The card keeps its own 390-wide layout in the middle and its background runs to the edges.
+- **How (no libraries):** `js/recap-save.js` opens the recap page a second time, off screen, as one finished card (`/recap?shot=<card key>`, a new mode in `js/recap.js` that reuses the recap already loaded), then has the browser draw that card onto a canvas with the fonts packed inside. Nothing is uploaded.
+- **Card 12's own Save image and Share buttons** now use the same function, so they give the same 1080x1920 image. The older hand-drawn image is kept only as a fallback if the new one fails on the last card.
+- **Phones:** the share sheet opens when the phone can share a file (save to Photos, post); otherwise, and on computers, the file downloads.
+- **States:** working (thin spinning ring, second clicks ignored), done (check for 1.5s and a glass "Saved" message), failed ("Couldn't save. Try again." and the error goes to Sentry, tagged `recap-save`). Sentry is only set up on the main site, so errors are reported when the recap is open on top of the site (the normal way), not on the bare `/recap` address.
+- **Checked** in Chrome at 1280 and 390 with the sample league: cards 3, 8 and 12 saved in about half a second each, no console errors, the tab / side-preview / clip modes unaffected. **Not yet checked on a real iPhone (Safari) or Android phone.**
+- **Part 2 (Save video on the Recap tab):** not started, waiting for the owner to pick an approach.

@@ -12,7 +12,8 @@
   var REEL = QS.has('reel');            // the designed preview on the site's Recap tab: js/recap-reel.js moves this page's cards around like a short video
   var TAB = QS.has('tab');              // the live clip in the Recap tab's frame (js/recap-tab.js): plays the cards in order and loops, keeps its top bar, and takes orders from the site
   var MINI = QS.get('mini');            // a side card's small preview on the Recap tab: one card (by key), still on its finished frame until the site asks it to play once
-  var DEMO = QS.has('demo') || REEL || TAB || !!MINI;    // a silent preview in a small frame: plays by itself, nothing in it can be pressed
+  var SHOT = QS.get('shot');            // Save card (js/recap-save.js): one card (by key) on its finished frame, off screen, with no top bar and a small footer, ready to be turned into an image
+  var DEMO = QS.has('demo') || REEL || TAB || !!MINI || !!SHOT;    // a silent preview in a small frame: plays by itself, nothing in it can be pressed
   var held = false, jumped = false, miniOn = false;   // Recap tab: the site holds the clip while it cannot be seen; a card it jumped to restarts on play; a side preview is playing once
   var SPEED = 1;                        // the reel plays some cards faster than normal
   var EMBED = QS.has('embed') || DEMO;  // shown on top of the site, in a frame
@@ -46,6 +47,10 @@
   var st = { card: 0, elapsed: 0, paused: false };
   var toastTimer = null, lastCallKey = null, last = 0, running = false;
   var COUNTS = {}, RACE = null, barRows = [], segEls = [], sideEls = [], seen = -1;
+  var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Save card: the round button in the top bar. It stays dim until the card on screen has finished animating.
+  var COUNT_OF = { leagueTrades: 'n1', myTrades: 'n2', waivers: 'n7', bestWeeks: 'n9', beatdown: 'nBeat' };
+  var saveBtn = root.querySelector('[data-act="saveCard"]'), saving = false, waiting = null, doneAt = 0, sToastT = null, sHideT = null, sDoneT = null;
 
   // ---------- tiny DOM helpers (from the reference; list values are now escaped) ----------
   function all(sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
@@ -359,6 +364,26 @@
       setIf('waiverMine', mineNow); setIf('waiverTop', !mineNow);
     }
     if (k === 'timelapse') drawRace(e);
+    saveReady();
+  }
+  // Save card is dim while the card is still animating. A paused card is not going to move on, so it can be saved straight away
+  // (the image is always the finished card, whatever is on screen).
+  function saveReady() {
+    var w = !st.paused && st.elapsed < doneAt;
+    if (saveBtn && w !== waiting) { waiting = w; saveBtn.classList.toggle('rc-wait', w); saveBtn.setAttribute('aria-disabled', w ? 'true' : 'false'); }
+  }
+
+  // How long after a card appears it is finished: every entrance animation done, counts at their final number,
+  // the stamp landed, the timelapse on its last week, the waiver card on its second view.
+  function finishedAt(card) {
+    var end = 0;
+    if (!reduce) {
+      anims().forEach(function (a) { try { var t = a.effect.getComputedTiming(); if (t.iterations !== Infinity && isFinite(t.endTime)) end = Math.max(end, t.endTime); } catch (e) {} });
+      var v = COUNTS[COUNT_OF[card.key]]; if (v) end = Math.max(end, v[1] + v[2]);
+      if (card.key === 'timelapse' && RACE) end = Math.max(end, 700 + RACE.W * 520 + 450);
+    }
+    if (card.key === 'waivers' && D.waivers.myBest && D.waivers.top5.length) end = Math.max(end, ((D.waivers.myNext || []).length ? 5600 : 4200) + (reduce ? 0 : 1900));
+    return end;
   }
 
   // Showing a card un-hides it, which restarts all of its CSS animations.
@@ -380,6 +405,7 @@
     var rb = side.querySelectorAll('[data-rail]'); if (rb[0]) rb[0].disabled = c === 0; if (rb[1]) rb[1].disabled = c === CARDS.length - 1;
     sv('num', (c < 9 ? '0' : '') + (c + 1)); sv('title', TITLES[card.key]); sv('next', CARDS[c + 1] ? 'Next: ' + TITLES[CARDS[c + 1].key] : 'Last card');
     setIf('toast', false);
+    doneAt = finishedAt(card);
     draw();
     if (TAB) tellSite({ rc: 'card', i: c, paused: st.paused });
     if (c === LAST) watched();
@@ -400,7 +426,7 @@
     if (!p && jumped && running) { jumped = false; st.paused = false; show(st.card); }   // a card the site jumped to plays from its start
     st.paused = p;
     if (TAB) tellSite({ rc: 'paused', on: p });
-    setIf('paused', p); setIf('playing', !p);
+    setIf('paused', p); setIf('playing', !p); saveReady();
     one('[data-act="togglePause"]').setAttribute('aria-label', p ? 'Resume' : 'Pause');
   }
 
@@ -412,15 +438,37 @@
     replay: function () { show(0); },
     togglePause: function () { setPaused(!st.paused); },
     saveVideo: function () { if (!window.rcVideo || !window.rcVideo.supported()) { toast('This browser can’t record video. Save the image instead.'); return; } setPaused(true); window.rcVideo.make(D); },
-    saveImage: function () { exportCard().then(function (blob) { download(blob); toast('Image saved.'); }).catch(function () { toast("Couldn't make the image. Try again."); }); },
-    shareImage: function () {
-      exportCard().then(function (blob) {
-        var file = new File([blob], fileName(), { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: 'My ' + D.league.year + ' recap' }).catch(function () {});
-        download(blob); toast('Image saved. Share it from your downloads.');
-      }).catch(function () { toast("Couldn't make the image. Try again."); });
-    }
+    saveCard: function () { if (!waiting) saveCard(CARDS[st.card]); },                  // the round button in the top bar: the card on screen
+    saveImage: function () { saveCard(CARDS[LAST]); },                                  // the last card's own button: the same image, made the same way
+    shareImage: function () { saveCard(CARDS[LAST], true); }                            // the same image, straight to the share sheet where there is one
   };
+
+  /* ---------- Save card: the image is made by js/recap-save.js; this is the button's states and the small toast ---------- */
+  function sToast(msg) {
+    var el = one('[data-stoast]'); if (!el) return;
+    el.textContent = msg; el.hidden = false; void el.offsetWidth; el.classList.add('rc-on');
+    clearTimeout(sToastT); clearTimeout(sHideT);
+    sToastT = setTimeout(function () { el.classList.remove('rc-on'); sHideT = setTimeout(function () { el.hidden = true; }, 260); }, 2200);
+  }
+  function saveState(s) { if (!saveBtn) return; saveBtn.setAttribute('data-state', s); saveBtn.setAttribute('aria-busy', s === 'busy' ? 'true' : 'false'); }
+  function saveCard(card, share) {
+    if (saving || !D) return;            // one save at a time: a second click while it works does nothing
+    saving = true; clearTimeout(sDoneT);
+    if (st.card < LAST) setPaused(true);
+    saveState('busy');
+    var S = window.rcSave, fname = S ? S.name(D.league.year, ALL.indexOf(card) + 1, card.key) : '';
+    (S ? S.card({ key: card.key }) : Promise.reject(new Error('recap-save: not loaded')))
+      .catch(function (e) { if (card.key !== 'share' || !S) throw e; S.report(e, 'share-card-fallback'); return exportCard(); })   // the last card can still fall back to the older, smaller image
+      .then(function (blob) { return S.deliver(blob, fname, 'My ' + D.league.year + ' recap', share); })
+      .then(function (how) {
+        saving = false;
+        if (how === 'cancelled') { saveState('idle'); return; }
+        saveState('done'); sToast('Saved');
+        sDoneT = setTimeout(function () { saveState('idle'); }, 1500);
+      })
+      .catch(function (e) { saving = false; saveState('idle'); sToast("Couldn't save. Try again."); if (S) S.report(e, card.key); });
+  }
+  window.rcShotData = function () { return D; };   // the off-screen copy of a card reuses the recap that is already loaded
 
   // leaving: tell the site to close the recap (when it is open on top of the site)
   function closeEmbed() { if (EMBED && !DEMO && window.parent !== window) { try { window.parent.postMessage({ rc: 'close' }, location.origin); } catch (e) {} } }
@@ -473,12 +521,7 @@
   var sideReady = false, onCover = false;
   window.addEventListener('resize', fit); fit();
 
-  // ---------- share card -> PNG (drawn by hand on a canvas, no libraries) ----------
-  function fileName() { return 'trademetric-recap-' + D.league.year + '.png'; }
-  function download(blob) {
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName();
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
+  // ---------- share card -> PNG, the older way (drawn by hand on a canvas): only used if js/recap-save.js cannot make the image ----------
   function parseShadow(s) {
     // "rgba(245, 179, 1, 0.6) 0px 0px 22px 0px" -> outer glow only
     if (!s || s === 'none' || /inset/.test(s.split(/,(?![^(]*\))/)[0])) return null;
@@ -587,6 +630,7 @@
   async function load() {
     var p = params();
     // on the Recap tab the clip loads the recap once and the side previews reuse it
+    if (SHOT) { var sd = null; try { sd = window.parent !== window && window.parent.rcShotData && window.parent.rcShotData(); } catch (e) {} if (sd) return sd; throw { code: 'upstream' }; }
     if (MINI) { try { var pd = window.parent !== window && window.parent.rcTabData && window.parent.rcTabData(p.sample ? '' : p.league); if (pd) return pd; } catch (e) {} }
     // sample recap: a made-up league, so anyone can see what a recap looks like
     if (p.sample) {
@@ -632,6 +676,7 @@
     // the Recap tab's small preview: say which league is playing and which cards it has
     if (DEMO) tellSite({ rc: 'clip', ok: true, sample: !!R.sample, league: String(R.league.id), year: R.league.year, cards: CARDS.map(function (c) { return c.key; }), data: TAB ? R : undefined });
     if (REEL && window.rcReel) return reel();
+    if (SHOT) return shot();
     if (MINI) { var mi = 0; CARDS.forEach(function (c, i) { if (c.key === MINI) mi = i; }); running = true; show(mi); settle(); last = performance.now(); requestAnimationFrame(tick); return; }
     var s = parseInt((location.hash.match(/card=(\d+)/) || [])[1], 10); // #card=6 jumps to card 6
     if (DEMO || s) return begin(s);
@@ -669,16 +714,44 @@
     else if (TAB && d.rc === 'hold') held = !!d.on;
     else if (MINI && d.rc === 'play' && !miniOn && !reduce) { var c = CARDS[st.card]; miniOn = true; setIf(c.flag, false); void root.offsetWidth; st.paused = false; show(st.card); }
   });
+  /* ---------- Save card: this page, off screen, as one finished card (js/recap-save.js turns it into the image) ---------- */
+  function shot() {
+    var si = -1; CARDS.forEach(function (c, i) { if (c.key === SHOT) si = i; });
+    if (si < 0) { tellSite({ rc: 'shot', ok: false }); return; }
+    running = true; st.paused = true; show(si); st.elapsed = 20000; draw();
+    var ft = document.createElement('div'); ft.className = 'rc-shot-foot'; ft.innerHTML = '<span>TradeMetric</span><span>trademetric.app</span>';
+    root.appendChild(ft);
+    var still = function () {
+      anims().forEach(function (a) {
+        try {
+          if (a.effect.getComputedTiming().iterations !== Infinity) a.finish();
+          else { a.pause(); if (a.animationName === 'rc-beam') a.currentTime = 894; }   // the moving highlight on a "you got" chip, stopped in the middle of the chip
+        } catch (e) {}
+      });
+    };
+    // the image is drawn without animations, so where each animation ended is written onto the element itself
+    var bake = function () {
+      var list = [];
+      anims().forEach(function (a) { var t = a.effect && a.effect.target; if (!t || t.nodeType !== 1) return; var cs = getComputedStyle(t); list.push([t, cs.transform, cs.opacity, cs.backgroundPosition, cs.strokeDashoffset]); });
+      list.forEach(function (x) { var s = x[0].style; s.transform = x[1]; s.opacity = x[2]; s.backgroundPosition = x[3]; s.strokeDashoffset = x[4]; });
+    };
+    still();
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+      setTimeout(function () { draw(); still(); bake(); tellSite({ rc: 'shot', ok: true }); }, 60);
+    });
+  }
   function begin(s) {
     if (running) return;
     onCover = false; setIf('cover', false); setIf('ready', true);
     running = true;
     setPaused(false);
+    // Save card shows on your own recap only: never on the Recap tab's small previews, and never for the made-up sample league
+    if (saveBtn && !DEMO && D && (!D.sample || LOCAL)) { saveBtn.hidden = false; if (window.rcSave) window.rcSave.warm(); }
     show(s ? s - 1 : 0);
     last = performance.now();
     requestAnimationFrame(tick);
     // local testing only: jump to card c (1-based) at time ms, paused, for screenshots
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__rcSeek = function (c, ms) { setPaused(true); show(c - 1); st.elapsed = ms; draw(); };
+    if (LOCAL) window.__rcSeek = function (c, ms) { setPaused(true); show(c - 1); st.elapsed = ms; draw(); };
   }
 
   load().then(start).catch(function (e) {
