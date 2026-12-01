@@ -162,7 +162,7 @@ Not a music app. A front office analytics room.
 
 The card list is now the 12-card build prompt (league trades, your trades + podium, best, worst, defining trade, biggest fleece, waivers, standings timelapse, best weeks, biggest beatdown, clutch, share card). The approved look is the reference file `recap-reference.html` (not in the repo yet).
 
-- **Endpoint:** `api/recap.js` → `GET /api/recap?league=<id>&year=<yyyy>` with the user's sign-in token. It reads the user's own saved leagues to confirm the league is theirs and which team is theirs. Private leagues: `POST` with the ESPN codes (used for the request only, never stored). ESPN only for now; Sleeper returns "unsupported".
+- **Endpoint:** `api/recap.js` → `GET /api/recap?league=<id>&year=<yyyy>` with the user's sign-in token. It reads the user's own saved leagues to confirm the league is theirs and which team is theirs. Private leagues: `POST` with the ESPN codes (used for the request only, never stored). ESPN and Sleeper (Sleeper since 2026-12-01, see below).
 - **Trades:** ESPN only shows what was in an accepted trade to league members, so trades are rebuilt by following each player's owner over time (draft, pickups, drops, lineup moves, weekly rosters). A move between two teams with no pickup in between is a trade, and it is only counted if it matches a real accepted trade between those teams (vetoed trades never move players, so they drop out).
 - **Trade grades:** what each side's players scored after the deal, measured against a replacement-level player at the same position each week. "Biggest fleece" = the league trade with the most lopsided split.
 - **Player-level weekly scores:** confirmed, ESPN returns them (used for "top player" on best weeks, best player, waiver points).
@@ -276,4 +276,19 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - Clicking out of the video at any point (anywhere outside the frame, or closing the full recap) unlocks the side cards and pauses the video.
 - The unlock plays a subtle reveal: nearest cards first, each un-blurring and settling into place. Their own league loads in the frame the next time they press play.
 - Works for any league (or none yet); it's saved to the account so it stays unlocked on every device.
-- **Sleeper league on screen (owner's call, 2026-12-01):** Sleeper has no recap yet, so when a Sleeper league is picked the Recap tab uses the user's saved ESPN league instead of the sample. Their own recap plays and Save photo / Save video show. When Sleeper recaps are built, the Sleeper league should be used instead.
+- **Sleeper league on screen (owner's call, 2026-12-01):** before Sleeper recaps existed, the Recap tab used the user's saved ESPN league instead. Now that they exist (below), the league on screen is used, whichever platform it is.
+
+## Sleeper recaps (2026-12-01)
+
+Sleeper leagues get the same 12 cards as ESPN leagues.
+
+- **Which league:** the league on screen (ESPN or Sleeper). With neither on screen, a saved ESPN league, else a saved Sleeper one. The recap page asks with `&src=espn` or `&src=sleeper`; without it the server looks among the user's ESPN leagues, then their Sleeper ones.
+- **Owner check:** the same as ESPN. The user's own saved data has to list the league and their team in it (Sleeper's roster number).
+- **Where the facts come from:** Sleeper's own league records. Trades and pickups are listed exactly (what moved, between which teams, and the waiver bid), so nothing has to be rebuilt the way ESPN trades are. Weekly scores, starters and bench come from each week's matchups. Playoff games and final places come from the league's own playoff brackets.
+- **Standings match the league's:** leagues that also play every team against the week's median score get that extra win or loss each week, as the league counts it.
+- **Elimination games** are title-path games only. Placement games and games between teams that already lost don't count.
+- **A Sleeper league gets a new ID each season.** Asking for an older season follows the league back to that season and finds the same person's team there.
+- **Weeks counted:** only finished weeks (in season, every week before the current one). A two-week playoff round counts once both weeks are over.
+- **Best effort:** kickoff times for the comeback card come from a public NFL schedule. Without them there is no comeback, and the Clutch card only shows if the close-game or playoff record earns it. Points for a traded player after he was dropped come from that week's stats, scored with the league's own settings. Without them those weeks just don't count.
+- **Not covered:** trades of draft picks or bidding money alone (no players) are left out, as on ESPN. Defensive-player (IDP) slots count toward the score but get no position grade.
+- **Checked against real public leagues (2025 and 2026):** records, points and final places matched Sleeper's own standings and brackets for a 12-team league with median games. Leagues of 10, 12, 14 and 18 teams, finished and in progress, and a league with no playoffs all built in about a second.

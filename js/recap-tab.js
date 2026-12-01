@@ -38,13 +38,23 @@
   function myLeague() {   // the league the recap opens for: the same choice js/recap.js makes
     try {
       var src = S && S.real && S.real.src;
-      if (src && src.type === 'espn' && src.league) return String(src.league);
-      // a Sleeper (or other) league is on screen: Sleeper has no recap yet, so use the user's saved ESPN league (owner's call, 2026-12-01)
-      var e = ((S && S.leagues) || []).find(function (x) { return /^espn:/.test(x.key); });
-      return e ? e.key.slice(5) : '';
+      if (src && (src.type === 'espn' || src.type === 'sleeper') && src.league) return String(src.league);   // the league on screen
+      // otherwise a saved league: ESPN first, then Sleeper
+      var ls = (S && S.leagues) || [];
+      var e = ls.find(function (x) { return /^espn:/.test(x.key); }) || ls.find(function (x) { return /^sleeper:/.test(x.key); });
+      return e ? e.key.split(':')[1] : '';
     } catch (x) { return ''; }
   }
-  function seenKey() { return (myLeague() || 'all') + ':' + season(); }   // 'all': no ESPN league yet, the unlock still counts for this account
+  /* which platform a league id belongs to, so the recap page asks for the right one */
+  function srcOf(l) {
+    try {
+      var src = S && S.real && S.real.src;
+      if (src && String(src.league) === String(l)) return src.type;
+      var e = ((S && S.leagues) || []).find(function (x) { return x.key.split(':')[1] === String(l); });
+      return e ? e.key.split(':')[0] : '';
+    } catch (x) { return ''; }
+  }
+  function seenKey() { return (myLeague() || 'all') + ':' + season(); }   // 'all': no league yet, the unlock still counts for this account
   /* The browser copy is shared by everyone who signs in on this browser, so each entry says whose it is
      ({ t: time, u: user id }) and only counts for that user. Older entries without a user never unlock anything. */
   function uid() { return (typeof USER !== 'undefined' && USER && USER.id) || ''; }
@@ -70,7 +80,7 @@
      The sample league until the recap has been watched, then the user's own league. If their own recap cannot load,
      the sample plays instead. */
   function ownLeague() { var l = myLeague(); return T.unlocked && l && T.noReal !== l ? l : ''; }
-  function pageFor(l) { return l ? '&league=' + encodeURIComponent(l) + '&year=' + season() : '&sample=1'; }
+  function pageFor(l) { var sc = l && srcOf(l); return l ? '&league=' + encodeURIComponent(l) + '&year=' + season() + (sc ? '&src=' + sc : '') : '&sample=1'; }
   function setClip() {
     var f = q('.rc-clip'), l = ownLeague(), u = '/recap?tab=1' + pageFor(l); if (!f) return;
     if (T.clip !== u) { T.clip = u; T.mine = false; T.data = null; T.dataKey = null; T.cur = 0; T.paused = false; f.removeAttribute('data-on'); f.src = u; badge(); dropMinis(); place(); }
