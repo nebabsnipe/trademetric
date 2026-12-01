@@ -14,7 +14,7 @@ Built on branch **`offseason-mode`** (Vercel preview). Not merged to main. A **P
 - **Mode pill** in the top bar (Offseason / In-season), click to flip. Override saved as `tm_mode_override`. With no override: signed out or still on the sample league → Offseason; real league → In-season.
 - **Offseason Home** (`#home`, public): dark hero "Get ready for your next draft", Top 10, Sleepers and Busts cards, TradeMetric Pro tool grid (Recap, League-fit rankings, TM Score breakdown, Draft pick values, Mock drafts, Trade analyzer — last three marked Coming soon).
 - **TradeMetric Rankings** (`#tmrank`, public): TM Score column with bar, vs-market ▲/▼, experts rank, market rank, opportunity grade (A+ to F), 2026 Pts/G. Gap-based tier bars. Position, Sleepers/Busts and search filters. Tap a row → player breakdown, **blurred and locked for non-Pro** (Pro unlocks).
-- **Beta Pro switch** (`TMO_BETA_PRO = true` at the top of `js/offseason.js`): every signed-in account gets Pro free during the beta; signed-out visitors see locks with "Sign in free". Turn it off when the beta ends. Otherwise Pro = `profiles.plan` not `free`.
+- **Beta Pro switch** (the one switch: `TM_BETA_PRO` in Vercel's environment variables; the page asks it through `js/plan.js`, the server through `api/_plan.js`): while it is on (not set), every signed-in account gets Pro free and signed-out visitors see locks with "Sign in free". Set it to `off` when the beta ends. Changed 2026-12-01: `js/offseason.js`, `api/_take.js` and `api/draft.js` used to have their own always-on copies; those are gone.
 - Preview-only **View as Pro** switch (localStorage `tm_pro_preview`), hidden while beta Pro is on.
 - Phone layout: bottom tab bar gets Home and Rankings icons; table drops to #, player, TM Score, vs market.
 - **Player rows (2026-12-01):** each Rankings row shows the player's team jersey (the same tile as in-season, team-colored with his number) between the rank and the name, and a split chip under the name: position half in the position color, team half in the team's main color (`[WR|DAL] WR4 · Age 28`). Free agents get a plain grey jersey and a grey `FA` half; no known number shows the position on the jersey; ruled-out players keep the News injury badge. Same look on Home Top 10, Sleepers/Busts and the News Moves tab. Team colors come from one shared map, `TEAM_COLORS` in `js/teams.js`, which the in-season jersey also reads.
@@ -30,7 +30,7 @@ Built on branch **`offseason-mode`** (Vercel preview). Not merged to main. A **P
 - Page copy for the three tools lives in `TMO_PAGES` in `js/offseason.js`.
 - Tested in a browser with `/api` mocked: signed out and fake signed-in user, light and dark, 1280 and 390 wide, no console errors.
 
-**Where it lives:** `js/offseason.js` (all client logic: `TMO_W`, `tmoBuild`, `renderOffHome`, `renderTmRank`, `tmoWhy`, `tmoTakeLoad`, `renderProTab`, `TMO_PRO_TABS`, `TMO_BETA_PRO`), `api/take.js` (the take), "Offseason mode" block at the end of `css/styles.css`, small hooks in `js/app.js` (TABS, `go()` public tabs, `render()`, boot, `leaveApp`, `adoptState`), `js/mobile.js` (More sheet), views `v-home` / `v-tmrank` / `v-recap` / `v-drafttools` / `v-leaguefit` in `index.html`.
+**Where it lives:** `js/offseason.js` (all client logic: `TMO_W`, `tmoBuild`, `renderOffHome`, `renderTmRank`, `tmoWhy`, `tmoTakeLoad`, `renderProTab`, `TMO_PRO_TABS`, `tmoBeta`), `api/take.js` (the take), "Offseason mode" block at the end of `css/styles.css`, small hooks in `js/app.js` (TABS, `go()` public tabs, `render()`, boot, `leaveApp`, `adoptState`), `js/mobile.js` (More sheet), views `v-home` / `v-tmrank` / `v-recap` / `v-drafttools` / `v-leaguefit` in `index.html`.
 
 **Preview data stand-ins:** consensus = rest-of-season expert ranks (`nfl.json` → `ros`); market/ADP = redraft market values (`market.json` → `fc1`). Swap for real offseason consensus + ADP feeds when picked.
 
@@ -124,7 +124,7 @@ A short AI-written read on each player, shown in the breakdown panel next to the
 - **Rules the AI is given:** only use the facts provided; plain words; never name a website, outlet, reporter or data source; never mention the formula or weights. The server also drops any sentence that names an outlet or another fantasy site before saving.
 - **When it is written:** only when someone opens a player's panel. Never in bulk.
 - **Caching:** one take per player on the server. It is reused until new stories about him come in (checked at most every 6 hours per player) or it is 7 days old. The browser also keeps it for the session, so reopening a panel makes no request.
-- **Pro only:** `POST /api/take` needs a signed-in account's token (checked with Supabase on the server). While `BETA_PRO = true` in `api/take.js` every signed-in account counts; turn it off together with `TMO_BETA_PRO`. Signed-out visitors see a placeholder inside the existing blurred lock; no take text is sent to them.
+- **Pro only:** `POST /api/take` needs a signed-in account's token (checked with Supabase on the server). While the beta is on (`TM_BETA_PRO` in Vercel) every signed-in account counts. Signed-out visitors see a placeholder inside the existing blurred lock; no take text is sent to them.
 - **Limits:** 60 new takes per account per hour.
 - **Role outlook storage:** saved with the take in the Supabase table **`player_takes`** (`outlook` column: growing / steady / threatened). It does **not** change any score yet. Next step when ready: read it into `TM_opportunity_score`.
 
@@ -258,7 +258,7 @@ Clean and professional: roomy rows, position color chips (QB purple, RB green, W
 - **Site footer names data sources** and shows on the public offseason pages; the How it works page names market sources too. Decide whether those credits are required by the sources' terms or should be removed.
 - **Market data source**: which source(s) for offseason consensus + ADP? Terms of service check needed.
 - **Exact price** within the $6–8/mo, ~$50/yr range.
-- **When the beta ends** (flip `TMO_BETA_PRO` off in `js/offseason.js` and `BETA_PRO` in `api/take.js`).
+- **When the beta ends** (set `TM_BETA_PRO` to `off` in Vercel; nothing in the code needs changing).
 - **Rankings update cadence**: static until NFL draft, or updated weekly with news?
 - **Recap name**: "Recap" is the working title — finalize before launch
 - **Supabase redirect URL** for the preview domain so sign-in works on the preview
