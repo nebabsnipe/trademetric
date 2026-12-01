@@ -44,7 +44,7 @@
       return e ? e.key.slice(5) : '';
     } catch (x) { return ''; }
   }
-  function seenKey() { var l = myLeague(); return l ? l + ':' + season() : ''; }
+  function seenKey() { return (myLeague() || 'all') + ':' + season(); }   // 'all': no ESPN league yet, the unlock still counts for this account
   /* The browser copy is shared by everyone who signs in on this browser, so each entry says whose it is
      ({ t: time, u: user id }) and only counts for that user. Older entries without a user never unlock anything. */
   function uid() { return (typeof USER !== 'undefined' && USER && USER.id) || ''; }
@@ -250,6 +250,7 @@
   /* a tap on the clip goes to whatever sits under it inside the clip: its arrows, its pause button, or the card itself (which pauses) */
   function tapClip(e) {
     if (!T.unlocked) { play(); return; }   // still locked: clicking into the video opens the recap
+    if (T.swap) { T.swap = false; if (ownLeague()) { setClip(); return; } }   // first play after the unlock: their own league
     var f = q('.rc-clip');
     if (e.detail !== 0) {
       try {
@@ -328,7 +329,7 @@
   function play() {
     if (T.going || isOpen()) return;
     T.going = true;
-    if (!T.unlocked) { var k = seenKey(); if (k && uid()) { markSeen(k); T.fresh = true; } }
+    if (!T.unlocked) { T.watching = true; T.fresh = true; markSeen(seenKey()); }
     openAt(1);
   }
 
@@ -364,6 +365,7 @@
     } else if (d.rc === 'card') {
       if (!mine || T.drag && T.drag.moved) return;
       T.paused = !!d.paused; tapLabel();
+      if (!d.paused && live() && T.inView && !isOpen()) T.watching = true;   // the video has played on screen: watched "at all"
       if (d.i !== T.cur && d.i >= 0 && d.i < T.cards.length) { T.cur = d.i; place(0, reduce()); }
     } else if (d.rc === 'paused') {
       if (mine) { T.paused = !!d.on; tapLabel(); }
@@ -378,19 +380,24 @@
      the outer ones follow, each un-blurring, fading up and settling a few pixels into place while its lock fades out */
   function unlock() {
     T.fresh = false; T.noReal = '';
-    if (T.unlocked || !unlockedNow()) return;
+    if (T.unlocked || !T.el || !T.el.isConnected) return;
+    markSeen(seenKey());
+    if (!T.paused) { post({ rc: 'toggle' }); T.paused = true; }   // the video pauses where it is
+    T.swap = true;   // their own league takes over the frame the next time they press play
     var root = q('.rc-tab'), sides = qa('.rc-side:not([data-off])'), stepMs = reduce() ? 0 : 140;
     sides.forEach(function (b) { b.style.setProperty('--d', (Math.abs(+b.dataset.d) - 1) * stepMs + 'ms'); });
     var span = reduce() ? 0 : (Math.max.apply(null, sides.map(function (b) { return Math.abs(+b.dataset.d); }).concat(1)) - 1) * stepMs + 800;
     if (span) root.classList.add('rc-revealing');
     T.unlocked = true; paint();
-    /* their own league takes over the frame once the cards have opened */
-    setTimeout(function () {
-      root.classList.remove('rc-revealing'); qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); });
-      if (T.el && T.el.isConnected && root.isConnected) setClip();
-    }, span);
+    setTimeout(function () { root.classList.remove('rc-revealing'); qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); }); }, span);
   }
 
+  /* clicking out of the video at any point, once it has played, unlocks the side cards and pauses it */
+  document.addEventListener('pointerdown', function (e) {
+    if (!live() || T.unlocked || !T.watching || isOpen() || !q('.rc-tab')) return;
+    var t = e.target; if (t.closest && (t.closest('.rc-frame') || t.closest('.rc-again'))) return;
+    T.justOpened = Date.now(); unlock();
+  }, true);
   document.addEventListener('click', function (e) {
     if (!live()) return;
     var t = e.target;
@@ -407,7 +414,7 @@
   });
   /* a side card: opens the slideshow at that card, or gives a small shake while it is still locked */
   function pick(c) {
-    if (T.unlocked) { openAt(+c.dataset.rcI + 1); return; }
+    if (T.unlocked) { if (T.justOpened && Date.now() - T.justOpened < 700) return; openAt(+c.dataset.rcI + 1); return; }
     if (reduce()) return;
     c.classList.remove('rc-shake'); void c.offsetWidth; c.classList.add('rc-shake');
     setTimeout(function () { c.classList.remove('rc-shake'); }, 400);
@@ -424,7 +431,7 @@
     if (e.key === 'Enter' && free) { e.preventDefault(); play(); }
   });
   /* back from the slideshow */
-  document.addEventListener('tm-recap-close', function () { if (!T.el || !T.el.isConnected) return; T.going = false; if (T.fresh) unlock(); sync(); });
+  document.addEventListener('tm-recap-close', function () { if (!T.el || !T.el.isConnected) return; T.going = false; if (T.fresh || (!T.unlocked && T.watching)) unlock(); sync(); });
   document.addEventListener('visibilitychange', function () { if (T.el && T.el.isConnected) sync(); });
   var rz = 0;
   window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (live()) place(0, true); }, 80); });

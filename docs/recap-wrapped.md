@@ -272,5 +272,7 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 ---
 
 ## Recap tab unlock (decided 2026-12-01)
-- The side cards on the Recap tab unlock as soon as the user **opens** their recap (the button, or clicking into the video in the frame). They don't have to reach the last card.
-- The cards stay locked while the recap is open. When the user closes it, they open with a subtle reveal: nearest cards first, each un-blurring and settling into place.
+- The side cards on the Recap tab unlock once the user has watched the video at all: the preview in the frame has played on screen, or they opened the full recap. They don't have to reach the last card.
+- Clicking out of the video at any point (anywhere outside the frame, or closing the full recap) unlocks the side cards and pauses the video.
+- The unlock plays a subtle reveal: nearest cards first, each un-blurring and settling into place. Their own league loads in the frame the next time they press play.
+- Works for any league (or none yet); it's saved to the account so it stays unlocked on every device.
