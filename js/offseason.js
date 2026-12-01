@@ -346,16 +346,21 @@ function renderProTab(){
 }
 
 /* ---------- Season Recap, opened on top of the site (the page behind stays, dimmed) ---------- */
-function tmoRecapOpen(card){/* card: start on that card (skips the cover) */
-  if(document.getElementById('rcx'))return;
+function tmoRecapOpen(card,o){/* card: start on that card (skips the cover). o (from the Recap tab): league and year, so the slideshow can reuse the recap the tab already loaded, and from: where the clicked card sits on screen, so it grows out of it */
+  if(document.getElementById('rcx'))return;o=o||{};
+  const q=o.league?'&league='+encodeURIComponent(o.league)+(o.year?'&year='+o.year:''):'';
+  const r=o.from,h=[card?'card='+card:'',r&&r.width?'from='+[r.left,r.top,r.width,r.height].map(n=>Math.round(n)).join(','):''].filter(Boolean).join('&');
   const w=document.createElement('div');w.id='rcx';w.className='rcx';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Season Recap');
-  w.innerHTML=`<iframe class="rcx-f" title="Season Recap" src="/recap?embed=1${card?'#card='+card:''}" style="color-scheme:light" allow="web-share"></iframe>
+  w.innerHTML=`<span class="rcx-spin" aria-hidden="true"></span><iframe class="rcx-f" title="Season Recap" src="/recap?embed=1${q}${h?'#'+h:''}" style="color-scheme:light" allow="web-share"></iframe>
     <button class="rcx-x" type="button" data-recap-close aria-label="Close recap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   TMO.recapBack=document.activeElement;document.body.appendChild(w);document.documentElement.classList.add('rcx-open');
   const f=w.querySelector('iframe');f.addEventListener('load',()=>{try{f.contentWindow.focus()}catch(e){}});
 }
-function tmoRecapClose(){const w=document.getElementById('rcx');if(!w)return;w.remove();document.documentElement.classList.remove('rcx-open');try{TMO.recapBack&&TMO.recapBack.focus()}catch(e){}TMO.recapBack=null;document.dispatchEvent(new CustomEvent('tm-recap-close'))}
-addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.rc==='close')tmoRecapClose()});
+/* closing fades the layer out quickly instead of cutting it */
+function tmoRecapClose(){const w=document.getElementById('rcx');if(!w||w.dataset.out)return;w.dataset.out='1';document.documentElement.classList.remove('rcx-open');try{TMO.recapBack&&TMO.recapBack.focus()}catch(e){}TMO.recapBack=null;
+  const done=()=>{if(!w.isConnected)return;w.remove();document.dispatchEvent(new CustomEvent('tm-recap-close'))};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)done();else{w.classList.add('rcx-out');setTimeout(done,200)}}
+addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;if(e.data.rc==='close')tmoRecapClose();else if(e.data.rc==='open'){const w=document.getElementById('rcx');if(w)w.dataset.ready='1'}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('rcx'))tmoRecapClose();});
 
 /* ---------- events ---------- */

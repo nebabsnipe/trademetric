@@ -323,14 +323,19 @@
   function saveCancel() { if (!T.save || !T.save.ctl) return; T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); sync(); }
 
   /* open the slideshow on top of the site (the layer is drawn by js/offseason.js) */
-  function openAt(card) { if (isOpen() || typeof tmoRecapOpen !== 'function') return; tmoRecapOpen(card || 1); sync(); }
+  /* from: the card on screen it grows out of (a side card, or the frame); the league lets it reuse the recap this screen already loaded */
+  function openAt(card, from) {
+    if (isOpen() || typeof tmoRecapOpen !== 'function') return;
+    tmoRecapOpen(card || 1, { league: myLeague(), year: season(), from: from && from.getBoundingClientRect() });
+    sync();
+  }
   /* opening the recap is what unlocks the side cards: noted the moment it opens (so it does not depend on the recap
      loading), and the reveal plays when the user comes back out of it */
   function play() {
     if (T.going || isOpen()) return;
     T.going = true;
     if (!T.unlocked) { T.watching = true; T.fresh = true; markSeen(seenKey()); }
-    openAt(1);
+    openAt(1, q('.rc-frame'));
   }
 
   /* drawn by renderProTab whenever the Recap tab is shown to a signed-in user */
@@ -414,7 +419,7 @@
   });
   /* a side card: opens the slideshow at that card, or gives a small shake while it is still locked */
   function pick(c) {
-    if (T.unlocked) { if (T.justOpened && Date.now() - T.justOpened < 700) return; openAt(+c.dataset.rcI + 1); return; }
+    if (T.unlocked) { if (T.justOpened && Date.now() - T.justOpened < 700) return; openAt(+c.dataset.rcI + 1, c); return; }
     if (reduce()) return;
     c.classList.remove('rc-shake'); void c.offsetWidth; c.classList.add('rc-shake');
     setTimeout(function () { c.classList.remove('rc-shake'); }, 400);

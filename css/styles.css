@@ -2708,10 +2708,15 @@ html.rcx-open{overflow:hidden}
 @keyframes rcx-in{from{opacity:0}to{opacity:1}}
 .rcx{position:fixed;inset:0;z-index:10000;background:rgba(6,7,9,.74);-webkit-backdrop-filter:blur(7px) saturate(.8);backdrop-filter:blur(7px) saturate(.8);animation:rcx-in .25s ease both}
 .rcx-f{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
+.rcx.rcx-out{opacity:0;transition:opacity .2s ease;pointer-events:none}
+/* a small ring behind the recap while it loads (only seen when the recap is not ready yet: the card covers it) */
+.rcx-spin{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.75);animation:rcx-spin .8s linear infinite,rcx-in .3s ease .4s both}
+.rcx[data-ready] .rcx-spin{display:none}
+@keyframes rcx-spin{to{transform:rotate(360deg)}}
 .rcx-x{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,21,24,.8);color:#F2F3F5;display:grid;place-items:center;cursor:pointer;transition:background .15s ease}
 .rcx-x:hover{background:rgba(50,52,58,.9)}
 .rcx-x:focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.rcx{animation:none}.tmo-rcp-phone{transition:none}}
+@media (prefers-reduced-motion:reduce){.rcx{animation:none}.rcx-spin{animation-duration:2s}.tmo-rcp-phone{transition:none}}
 /* the phone More sheet lists the offseason tools in offseason mode and the league pages in-season */
 body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
 .m-sheet .nav-lock{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:99px}

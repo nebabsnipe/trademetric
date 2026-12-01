@@ -611,6 +611,7 @@
 
   // ---------- load: sign-in, owner check, data ----------
   function gate(title, msg, link, linkText, lbl) {
+    loaded();
     setIf('gate', true); setIf('gateLoading', false);
     setV('gateLbl', lbl || 'Season Recap'); setV('gateTitle', title);
     setIf('gateMsg', !!msg); setV('gateMsg', msg || '');
@@ -629,6 +630,8 @@
     // on the Recap tab the clip loads the recap once and the side previews reuse it
     if (SHOT) { var sd = null; try { sd = window.parent !== window && window.parent.rcShotData && window.parent.rcShotData(); } catch (e) {} if (sd) return sd; throw { code: 'upstream' }; }
     if (MINI) { try { var pd = window.parent !== window && window.parent.rcTabData && window.parent.rcTabData(p.sample ? '' : p.league); if (pd) return pd; } catch (e) {} }
+    // opened from the Recap tab: the tab's clip already loaded this league's recap, so it opens straight away with no loading screen
+    if (EMBED && !DEMO && p.league) { try { var td = window.parent !== window && window.parent.rcTabData && window.parent.rcTabData(p.league); if (td && !td.sample) return td; } catch (e) {} }
     // sample recap: a made-up league, so anyone can see what a recap looks like
     if (p.sample) {
       var sr = await fetch('/data/recap-sample.json');
@@ -671,6 +674,7 @@
     fill(R);
     sideReady = true; fit();
     setIf('gate', false);
+    if (EMBED && !DEMO) { tellSite({ rc: 'open' }); if (!zoomIn()) loaded(); }
     // the Recap tab's small preview: say which league is playing and which cards it has
     if (DEMO) tellSite({ rc: 'clip', ok: true, sample: !!R.sample, league: String(R.league.id), year: R.league.year, cards: CARDS.map(function (c) { return c.key; }), data: TAB ? R : undefined });
     if (REEL && window.rcReel) return reel();
@@ -681,6 +685,28 @@
     onCover = true;
     root.style.setProperty('--rc-ga', '#7c3aed'); root.style.setProperty('--rc-gb', '#f59e0b');
     setIf('bgAurora', true); setIf('cover', true);
+  }
+  /* Opened on top of the site, the recap stays out of sight while it loads (the site shows a small ring behind it), so
+     there is no "Building your recap" screen. Then it either fades up, or, when the site says which card was clicked
+     (#from=left,top,width,height), grows out of that card into place. */
+  function loaded() { document.documentElement.classList.remove('rc-loading'); }
+  function zoomIn() {
+    var m = location.hash.match(/from=(-?\d+),(-?\d+),(\d+),(\d+)/);
+    if (!m || reduce || !root.animate) return false;
+    document.documentElement.classList.add('rc-zoom'); loaded();
+    var R = root.getBoundingClientRect(); if (!R.width) return false;
+    var ox = +m[1], oy = +m[2], ow = +m[3], oh = +m[4];
+    var s = R.width / 390, k = Math.max(.05, ow / R.width);
+    var dx = (ox + ow / 2 - (R.left + R.width / 2)) / s, dy = (oy + oh / 2 - (R.top + R.height / 2)) / s;
+    var end = getComputedStyle(root).borderRadius;
+    root.style.zIndex = 5;
+    var a = root.animate([
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')', borderRadius: (24 / k / s).toFixed(1) + 'px', boxShadow: '0 0 0 1px rgba(255,255,255,.1)' },
+      { transform: 'none', borderRadius: end }
+    ], { duration: 560, easing: 'cubic-bezier(.2,.85,.25,1)' });
+    a.onfinish = a.oncancel = function () { root.style.zIndex = ''; };
+    if (side && !side.hidden && side.animate) side.animate([{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 320, easing: 'ease-out', fill: 'backwards' });
+    return true;
   }
   // The reel (js/recap-reel.js) drives the same cards: it asks for the cover or a card, moves the clock and sets the speed.
   function reel() {

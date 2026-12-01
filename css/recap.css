@@ -56,7 +56,9 @@ html.rc-embed,html.rc-embed body{background:transparent!important}
 html.rc-demo body{pointer-events:none}
 #rc-wrap{display:flex;align-items:center;justify-content:center;gap:16px;flex:none}
 @keyframes rc-open{from{opacity:0;transform:translateY(14px) scale(.965)}to{opacity:1;transform:none}}
-html.rc-embed:not(.rc-demo) #rc-wrap{animation:rc-open .45s cubic-bezier(.2,.8,.2,1) both}
+/* while it loads it stays hidden (no loading screen); then it fades up, or grows out of the card that was clicked (rc-zoom, js/recap.js) */
+html.rc-loading #rc-wrap{visibility:hidden}
+html.rc-embed:not(.rc-demo):not(.rc-loading):not(.rc-zoom) #rc-wrap{animation:rc-open .45s cubic-bezier(.2,.8,.2,1) both}
 html.rc-embed #rc-root{box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07)}
 @media (max-width:500px){html.rc-embed #rc-root{border-radius:22px!important}html.rc-embed:not(.rc-demo) body{align-items:flex-end;padding-bottom:8px;box-sizing:border-box}}
 /* cover */
