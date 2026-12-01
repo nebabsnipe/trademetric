@@ -18,13 +18,13 @@
 // adjusted for the room's scoring. CPU teams draft from that order. Grade weights are never sent to the page.
 
 import { randomUUID, randomInt } from 'node:crypto';
+import { betaOn } from './_plan.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import take from './_take.js';
 import recap from './_recap.js';
 
-/* BETA: keep in step with TMO_BETA_PRO in js/offseason.js. While true every signed-in account counts as Pro. */
-const BETA_PRO = true;
+/* BETA: follows the one switch, TM_BETA_PRO in Vercel (api/_plan.js). While it is on every signed-in account counts as Pro. */
 const SUPA_URL = (process.env.SUPABASE_URL || 'https://rltmfnmgbfgecbaevfvc.supabase.co').replace(/\/+$/, '');
 const SUPA_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_AFX79aKgqorAx3zgOyKatw_o_3_ERWG';
 const SUPA_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
@@ -86,7 +86,7 @@ async function userOf(req) {
       if (u && u.id) {
         const p = await fetch(`${SUPA_URL}/rest/v1/profiles?id=eq.${u.id}&select=username,plan`, { headers: h });
         const rows = p.ok ? await p.json() : [], pr = rows[0] || {};
-        v = { id: u.id, name: clean(pr.username || (u.email || '').split('@')[0] || 'Player', 24) || 'Player', pro: BETA_PRO || !!(pr.plan && pr.plan !== 'free') };
+        v = { id: u.id, name: clean(pr.username || (u.email || '').split('@')[0] || 'Player', 24) || 'Player', pro: betaOn() || !!(pr.plan && pr.plan !== 'free') };
       }
     }
   } catch { return null; }
