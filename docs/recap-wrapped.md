@@ -268,3 +268,9 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - **Last card (12) in the slideshow:** its Save video, Save image and Share buttons are gone. The recap card now sits centred with one quiet glass Watch again under it. It can still be saved with Save card in the top bar. `js/recap-video.js` is no longer loaded by the slideshow page; the Recap tab loads it when Save video is pressed.
 - `js/recap-save.js` now reads the fonts from the card page itself, so a photo saved from the main site has exactly the slideshow's fonts.
 - **Checked** in Chrome at 1280 and 390 (dark and light): photo saved in under a second, video progress and cancel, last card at both sizes, no page scroll, no console errors. Not yet checked on a real phone or a real league.
+
+---
+
+## Recap tab unlock (decided 2026-12-01)
+- The side cards on the Recap tab unlock as soon as the user **opens** their recap (the button, or clicking into the video in the frame). They don't have to reach the last card.
+- The cards stay locked while the recap is open. When the user closes it, they open with a subtle reveal: nearest cards first, each un-blurring and settling into place.

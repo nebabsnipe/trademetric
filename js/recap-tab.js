@@ -165,6 +165,7 @@
     q('.rc-again-t').textContent = u ? 'Watch again' : 'Watch your recap';
     q('.rc-hint').textContent = u ? 'Scroll or pick any card to jump in.' : 'Open your recap to unlock every card.';
     saveVis();
+    tapLabel();
     place();
   }
 
@@ -202,7 +203,7 @@
     post({ rc: 'go', i: T.cur, pause: true });
     place(0, reduce()); tapLabel();
   }
-  function tapLabel() { var b = q('.rc-tap'); if (b) b.setAttribute('aria-label', T.paused ? 'Play the preview' : 'Pause the preview'); }
+  function tapLabel() { var b = q('.rc-tap'); if (b) b.setAttribute('aria-label', !T.unlocked ? 'Watch your recap' : T.paused ? 'Play the preview' : 'Pause the preview'); }
 
   /* sideways scroll, drag and swipe on the row */
   function bindRow(row) {
@@ -248,6 +249,7 @@
 
   /* a tap on the clip goes to whatever sits under it inside the clip: its arrows, its pause button, or the card itself (which pauses) */
   function tapClip(e) {
+    if (!T.unlocked) { play(); return; }   // still locked: clicking into the video opens the recap
     var f = q('.rc-clip');
     if (e.detail !== 0) {
       try {
@@ -321,7 +323,14 @@
 
   /* open the slideshow on top of the site (the layer is drawn by js/offseason.js) */
   function openAt(card) { if (isOpen() || typeof tmoRecapOpen !== 'function') return; tmoRecapOpen(card || 1); sync(); }
-  function play() { if (T.going || isOpen()) return; T.going = true; openAt(1); }
+  /* opening the recap is what unlocks the side cards: noted the moment it opens (so it does not depend on the recap
+     loading), and the reveal plays when the user comes back out of it */
+  function play() {
+    if (T.going || isOpen()) return;
+    T.going = true;
+    if (!T.unlocked) { var k = seenKey(); if (k && uid()) { markSeen(k); T.fresh = true; } }
+    openAt(1);
+  }
 
   /* drawn by renderProTab whenever the Recap tab is shown to a signed-in user */
   window.rcTabRender = function (el) {
