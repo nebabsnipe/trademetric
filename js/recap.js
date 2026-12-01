@@ -10,7 +10,10 @@
   var AUTOPLAY = !reduce;
   var QS = new URLSearchParams(location.search);
   var REEL = QS.has('reel');            // the designed preview on the site's Recap tab: js/recap-reel.js moves this page's cards around like a short video
-  var DEMO = QS.has('demo') || REEL;    // a silent preview in a small frame: plays by itself, nothing in it can be pressed
+  var TAB = QS.has('tab');              // the live clip in the Recap tab's frame (js/recap-tab.js): plays the cards in order and loops, keeps its top bar, and takes orders from the site
+  var MINI = QS.get('mini');            // a side card's small preview on the Recap tab: one card (by key), still on its finished frame until the site asks it to play once
+  var DEMO = QS.has('demo') || REEL || TAB || !!MINI;    // a silent preview in a small frame: plays by itself, nothing in it can be pressed
+  var held = false, jumped = false, miniOn = false;   // Recap tab: the site holds the clip while it cannot be seen; a card it jumped to restarts on play; a side preview is playing once
   var SPEED = 1;                        // the reel plays some cards faster than normal
   var EMBED = QS.has('embed') || DEMO;  // shown on top of the site, in a frame
   var side = document.getElementById('rc-side');
@@ -18,7 +21,11 @@
     waivers: 'Waiver wire', timelapse: 'Season timelapse', bestWeeks: 'Best weeks', beatdown: 'Biggest beatdown', clutch: 'Clutch', share: 'Your recap card' };
   // the small preview plays by itself and loops; with "reduce motion" on it stays still on the first card.
   // It has no buttons, card counter or TM mark (only the progress bars along the top): nothing in it can be pressed.
-  if (DEMO && !REEL) { all('[data-act]').forEach(function (el) { el.style.visibility = 'hidden'; }); var dc = one('[data-v="counter"]'); if (dc) dc.parentNode.style.visibility = 'hidden'; var dm = one('a.rc-k[href="/"]'); if (dm) dm.style.visibility = 'hidden'; }
+  if (TAB) {   // the Recap tab's clip keeps its bar; the TM mark makes room for the site's league label, and a tap anywhere on the card pauses
+    var tm = one('a.rc-k[href="/"]'); if (tm) tm.style.visibility = 'hidden';
+    all('[data-act="prev"],[data-act="next"]').forEach(function (el) { if (el.style.position === 'absolute') el.setAttribute('data-act', 'togglePause'); });
+  }
+  else if (DEMO && !REEL) { all('[data-act]').forEach(function (el) { el.style.visibility = 'hidden'; }); var dc = one('[data-v="counter"]'); if (dc) dc.parentNode.style.visibility = 'hidden'; var dm = one('a.rc-k[href="/"]'); if (dm) dm.style.visibility = 'hidden'; }
 
   // Every possible card, in order. `on` decides whether this recap has real data for it.
   var ALL = [
@@ -374,6 +381,7 @@
     sv('num', (c < 9 ? '0' : '') + (c + 1)); sv('title', TITLES[card.key]); sv('next', CARDS[c + 1] ? 'Next: ' + TITLES[CARDS[c + 1].key] : 'Last card');
     setIf('toast', false);
     draw();
+    if (TAB) tellSite({ rc: 'card', i: c, paused: st.paused });
     if (c === LAST) watched();
   }
   // Reaching the last card counts as "watched": the site's Recap tab unlocks after it (js/recap-tab.js).
@@ -389,7 +397,9 @@
   function tellSite(msg) { if (window.parent !== window) { try { window.parent.postMessage(msg, location.origin); } catch (e) {} } }
 
   function setPaused(p) {
+    if (!p && jumped && running) { jumped = false; st.paused = false; show(st.card); }   // a card the site jumped to plays from its start
     st.paused = p;
+    if (TAB) tellSite({ rc: 'paused', on: p });
     setIf('paused', p); setIf('playing', !p);
     one('[data-act="togglePause"]').setAttribute('aria-label', p ? 'Resume' : 'Pause');
   }
@@ -433,10 +443,12 @@
 
   function tick(now) {
     var dt = Math.min(100, now - last) * SPEED; last = now;
-    if (!st.paused) {
+    if (!st.paused && !held) {
       var e = st.elapsed + dt;
-      if (REEL) { if (e < 60000) { st.elapsed = e; draw(); } }   // the reel decides when the card changes
-      else if (DEMO && st.card === LAST && e >= 6000) show(0);
+      if (MINI) { st.elapsed = e; draw(); if (e >= Math.min(CARDS[st.card].dur, 9000)) settle(); }
+      else if (TAB && !AUTOPLAY) { if (e < 20000) { st.elapsed = e; draw(); } }
+      else if (REEL) { if (e < 60000) { st.elapsed = e; draw(); } }   // the reel decides when the card changes
+      else if (DEMO && st.card === LAST && e >= 6000) { jumped = false; show(0); }
       else if (AUTOPLAY && st.card < LAST && e >= CARDS[st.card].dur) show(st.card + 1);
       else if (e < 20000) { st.elapsed = e; draw(); }
     }
@@ -574,6 +586,8 @@
 
   async function load() {
     var p = params();
+    // on the Recap tab the clip loads the recap once and the side previews reuse it
+    if (MINI) { try { var pd = window.parent !== window && window.parent.rcTabData && window.parent.rcTabData(p.sample ? '' : p.league); if (pd) return pd; } catch (e) {} }
     // sample recap: a made-up league, so anyone can see what a recap looks like
     if (p.sample) {
       var sr = await fetch('/data/recap-sample.json');
@@ -616,8 +630,9 @@
     sideReady = true; fit();
     setIf('gate', false);
     // the Recap tab's small preview: say which league is playing and which cards it has
-    if (DEMO) tellSite({ rc: 'clip', ok: true, sample: !!R.sample, league: String(R.league.id), year: R.league.year, cards: CARDS.map(function (c) { return c.key; }) });
+    if (DEMO) tellSite({ rc: 'clip', ok: true, sample: !!R.sample, league: String(R.league.id), year: R.league.year, cards: CARDS.map(function (c) { return c.key; }), data: TAB ? R : undefined });
     if (REEL && window.rcReel) return reel();
+    if (MINI) { var mi = 0; CARDS.forEach(function (c, i) { if (c.key === MINI) mi = i; }); running = true; show(mi); settle(); last = performance.now(); requestAnimationFrame(tick); return; }
     var s = parseInt((location.hash.match(/card=(\d+)/) || [])[1], 10); // #card=6 jumps to card 6
     if (DEMO || s) return begin(s);
     onCover = true;
@@ -642,6 +657,18 @@
       speed: function (k) { SPEED = k; }
     });
   }
+  /* ---------- Recap tab (js/recap-tab.js): the clip and the side previews take orders from the site ---------- */
+  function anims() { return root.getAnimations ? root.getAnimations({ subtree: true }) : []; }
+  function freeze() { anims().forEach(function (a) { try { if (a.effect.getComputedTiming().iterations === Infinity) a.pause(); else a.finish(); } catch (e) {} }); }
+  // a card on its finished frame: counts at their final value, every animation done, nothing looping
+  function settle() { miniOn = false; st.paused = true; st.elapsed = 20000; draw(); freeze(); requestAnimationFrame(freeze); }
+  if (TAB || MINI) window.addEventListener('message', function (ev) {
+    var d = ev.data; if (ev.origin !== location.origin || ev.source !== window.parent || !d || !running) return;
+    if (TAB && d.rc === 'go') { var gi = Math.max(0, Math.min(LAST, +d.i || 0)); if (d.pause) { st.paused = true; show(gi); st.elapsed = 20000; draw(); jumped = true; setIf('paused', true); setIf('playing', false); tellSite({ rc: 'paused', on: true }); } else { jumped = false; show(gi); } }
+    else if (TAB && d.rc === 'toggle') ACTIONS.togglePause();
+    else if (TAB && d.rc === 'hold') held = !!d.on;
+    else if (MINI && d.rc === 'play' && !miniOn && !reduce) { var c = CARDS[st.card]; miniOn = true; setIf(c.flag, false); void root.offsetWidth; st.paused = false; show(st.card); }
+  });
   function begin(s) {
     if (running) return;
     onCover = false; setIf('cover', false); setIf('ready', true);

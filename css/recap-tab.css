@@ -1,130 +1,108 @@
 /* Recap tab: the screen before the recap slideshow (js/recap-tab.js). Every class starts with rc-.
-   Page colours come from the site's own variables; the stage keeps the recap's dark palette so it matches the cards. */
-.rc-tab{--rc-bg:#0d0d0d;--rc-text:#f4f4f5;--rc-muted:#a1a1aa;--rc-panel:#141417;--rc-border:#2a2a30;
-  /* the stage is sized from the window's height so the whole screen fits without scrolling:
-     --rc-vh is the video's height, --rc-ctl the space under it for the buttons, and the stage is about three quarters as wide
-     as it is tall, so the 390:844 video has room to breathe either side */
-  --rc-ctl:92px;--rc-vh:clamp(400px,calc(100vh - 366px),660px);
-  --rc-fh:calc(var(--rc-vh) + var(--rc-ctl) + 2px);--rc-fw:min(calc(var(--rc-fh) * .78),100vw - 32px);--rc-fs:.64;--rc-gap:20px;--rc-aw:56px;
-  display:flex;flex-direction:column;align-items:center;gap:16px;min-width:0}
+   The look is calm and see-through: glass buttons, no accent colour on the controls, one faint glow behind the frame.
+   The frame and the side cards keep the recap's dark palette so they match the cards. */
+.rc-tab{--rc-text:#f4f4f5;--rc-muted:#a1a1aa;
+  /* the glass tint is white on the dark theme and black on the light one, so the button reads on both */
+  --rc-g:0,0,0;--rc-ink:var(--ink);
+  /* the frame is the recap's own shape (390:844) and as tall as the window allows, so the whole screen fits without scrolling */
+  --rc-vh:clamp(380px,calc(100vh - 338px),650px);--rc-fw:calc(var(--rc-vh) * 390 / 844);--rc-fs:.66;--rc-gap:16px;--rc-aw:48px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rc-tab{--rc-g:255,255,255;--rc-ink:#f4f4f5}}
+:root[data-theme="dark"] .rc-tab{--rc-g:255,255,255;--rc-ink:#f4f4f5}
 .rc-h{margin:0;font-family:var(--f-display);font-style:italic;font-weight:800;font-size:clamp(34px,4.4vw,46px);letter-spacing:.01em;text-transform:uppercase;line-height:.92;text-align:center}
 .rc-h span{color:var(--accent)}
 
-/* the row: arrow, side cards + frame, arrow. It is wider than the site's column on purpose, and never scrolls sideways. */
-.rc-row{display:flex;align-items:center;gap:var(--rc-gap);width:min(1400px,100vw - 32px);overflow:hidden;flex:none}
-.rc-row[data-sides="0"] .rc-arrow{visibility:hidden}
+/* the row: arrow, the cards with the frame in the middle, arrow. It is wider than the site's column on purpose, and never scrolls the page sideways. */
+.rc-row{display:flex;align-items:center;gap:var(--rc-gap);width:min(1280px,100vw - 32px);flex:none;overflow:hidden;border-radius:28px;outline:0;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 @supports (overflow:clip){.rc-row{overflow-x:clip;overflow-y:visible}}
-.rc-rail{position:relative;flex:1;min-width:0;height:var(--rc-fh)}
-.rc-rail::before{content:"";position:absolute;left:50%;top:50%;width:820px;height:760px;transform:translate(-50%,-50%);border-radius:50%;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 34%,transparent),transparent 72%);pointer-events:none}
+.rc-row:focus-visible{outline:2px solid rgba(var(--rc-g),.4);outline-offset:-2px}
+.rc-rail{position:relative;flex:1;min-width:0;height:var(--rc-vh)}
+/* one soft glow behind the frame */
+.rc-rail::before{content:"";position:absolute;left:50%;top:50%;width:760px;height:680px;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(139,92,246,.1),transparent 72%);pointer-events:none}
+/* the side cards live here; its left and right edges melt into the page so cards dissolve instead of being cut off */
+.rc-track{position:absolute;inset:-14px 0;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
 
-.rc-arrow{appearance:none;flex:none;width:var(--rc-aw);height:var(--rc-aw);border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);
-  display:grid;place-items:center;cursor:pointer;transition:border-color .15s,opacity .2s}
-.rc-arrow:hover:not(:disabled){border-color:var(--ink)}
-.rc-arrow:disabled{opacity:.3;cursor:default}
+.rc-arrow{appearance:none;flex:none;width:var(--rc-aw);height:var(--rc-aw);padding:0;border-radius:50%;border:1px solid rgba(var(--rc-g),.14);background:rgba(var(--rc-g),.06);color:var(--rc-ink);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);box-shadow:inset 0 1px 0 rgba(var(--rc-g),.08);
+  display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s,border-color .2s,transform .15s}
+.rc-arrow:hover{background:rgba(var(--rc-g),.1);border-color:rgba(var(--rc-g),.22)}
+.rc-arrow:active{transform:scale(.97)}
+.rc-arrow:focus-visible{outline:2px solid rgba(var(--rc-g),.4);outline-offset:2px}
 
-/* side cards: one per recap card. js sets where each one sits (--x), its size (--s) and how faded it is (--o). */
-.rc-side{appearance:none;position:absolute;left:50%;top:50%;width:200px;height:400px;margin:-200px 0 0 -100px;padding:22px 20px;border-radius:26px;
-  border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;text-align:left;
-  display:flex;flex-direction:column;justify-content:space-between;gap:10px;
-  transform:translateX(var(--x,0px)) scale(var(--s,1));opacity:var(--o,0);
-  transition:transform .45s cubic-bezier(.3,.9,.3,1),opacity .4s ease,border-color .15s;cursor:default}
-.rc-side[data-off]{pointer-events:none;visibility:hidden;transition:transform .45s cubic-bezier(.3,.9,.3,1),opacity .4s ease,visibility 0s .4s}
-.rc-side-n,.rc-side-s,.rc-badge{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-.rc-side-n{color:var(--muted);font-variant-numeric:tabular-nums}
-.rc-side-t{font-family:var(--f-display);font-style:italic;font-weight:800;font-size:30px;line-height:.98;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
-.rc-side-s{display:flex;align-items:center;gap:7px;min-height:20px;color:var(--muted)}
-.rc-side-s svg{flex:none}
+/* side cards: one per recap card, the same size as the frame and shrunk. js sets where each sits (--x), its size (--s), fade (--o) and blur (--b). */
+.rc-side{position:absolute;left:50%;top:14px;width:var(--rc-fw);height:var(--rc-vh);margin-left:calc(var(--rc-fw) / -2);border-radius:24px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.1);background:#0d0d0d;color:var(--rc-text);cursor:default;outline:0;-webkit-tap-highlight-color:transparent;
+  transform:translateX(var(--x,0px)) scale(var(--s,.5));opacity:var(--o,0);filter:blur(var(--b,0px));translate:0 0;
+  transition:transform .6s cubic-bezier(.22,1,.36,1),opacity .6s ease,filter .6s ease,translate .25s ease,border-color .2s}
+.rc-side[data-off]{pointer-events:none}
+.rc-tab.rc-dragging .rc-side{transition:none}
+.rc-tab.rc-dragging,.rc-tab.rc-dragging *{cursor:grabbing!important}
+.rc-side:focus-visible{border-color:rgba(255,255,255,.7);opacity:1}
 .rc-tab[data-state="unlocked"] .rc-side{cursor:pointer}
-.rc-tab[data-state="unlocked"] .rc-side:hover{border-color:var(--ink)}
-.rc-tab[data-state="unlocked"] .rc-side-s{color:var(--accent)}
-.rc-lock{transition:opacity .4s ease}
-/* the one-time unlock: cards come up one after another (--d, set by js), and the "Open card" line fades in where the lock was */
-.rc-tab.rc-unlocking .rc-side{transition-delay:var(--d,0ms)}
-.rc-tab.rc-unlocking .rc-side-s{animation:rc-open .5s ease both;animation-delay:calc(var(--d,0ms) + .15s)}
-.rc-tab.rc-unlocking .rc-chip{transition-delay:var(--d,0ms)}
-.rc-tab.rc-unlocking .rc-badge{animation:rc-flip .5s ease both}
-@keyframes rc-open{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes rc-flip{0%{opacity:0;transform:scale(.86)}100%{opacity:1;transform:none}}
+@media (hover:hover){.rc-tab[data-state="unlocked"]:not(.rc-dragging) .rc-side:not([data-off]):hover{translate:0 -6px;opacity:1;filter:none;border-color:rgba(255,255,255,.22)}}
+/* the small live copy of the card */
+.rc-prev{position:absolute;inset:0;transition:filter .5s ease var(--d,0ms),transform .5s ease var(--d,0ms)}
+.rc-mini,.rc-clip{position:absolute;left:0;top:0;width:390px;height:844px;border:0;background:transparent;pointer-events:none;color-scheme:light;
+  transform:scale(var(--rc-fs));transform-origin:0 0;opacity:0;transition:opacity .4s ease}
+.rc-mini[data-on],.rc-clip[data-on]{opacity:1}
+/* the caption strip pinned to the bottom of each side card */
+.rc-cap{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px;padding:11px 14px 12px;border-radius:16px;text-align:left;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
+.rc-cap-n{display:flex;align-items:center;gap:7px;font:700 11px var(--f-body);letter-spacing:.16em;color:var(--rc-muted);font-variant-numeric:tabular-nums}
+.rc-cap-t{font:600 19px/1.15 var(--f-body);color:var(--rc-text);text-wrap:balance}
+.rc-lock{flex:none;transition:opacity .4s ease var(--d,0ms)}
+.rc-tab[data-state="unlocked"] .rc-lock{opacity:0}
+/* before the recap has been watched the previews are blurred; unlocking lifts the blur one card after another (--d, set by js) */
+.rc-tab[data-state="locked"] .rc-prev{filter:blur(10px);transform:scale(1.08)}
+.rc-shake{animation:rc-shake .36s ease}
+@keyframes rc-shake{0%,100%{translate:0 0}25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
 
-/* the stage: a wide dark panel. The video plays full height in the middle and a blurred copy of it glows either side. */
-.rc-frame{position:absolute;left:50%;top:0;width:var(--rc-fw);height:var(--rc-fh);margin-left:calc(var(--rc-fw) / -2);border-radius:30px;overflow:hidden;z-index:2;isolation:isolate;
-  border:1px solid var(--rc-border);color:var(--rc-text);background:var(--rc-bg);
-  box-shadow:0 34px 80px rgba(0,0,0,.5),0 10px 26px rgba(0,0,0,.3)}
-.rc-amb{position:absolute;inset:-14%;z-index:0;background:url(/media/recap-sample-poster.jpg?v=1) center/100% 100% no-repeat;filter:blur(38px) saturate(1.7) brightness(.82);pointer-events:none}
-.rc-amb canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .5s ease}
-.rc-amb canvas[data-on]{opacity:1}
-/* the screen: exactly the video's 390:844 shape. The video is never cropped or covered; its side and bottom edges melt into the glow. */
-.rc-screen{position:absolute;top:0;height:var(--rc-vh);left:50%;z-index:1;aspect-ratio:390/844;transform:translateX(-50%);overflow:hidden;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(180deg,#000 96.5%,transparent);-webkit-mask-composite:source-in;
-  mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),linear-gradient(180deg,#000 96.5%,transparent);mask-composite:intersect}
-.rc-vid{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain;pointer-events:none}
-/* only if the stage is set to play the user's own league (OWN_CLIP in js): the real recap page at its full 390x844 size, shrunk to the screen */
-.rc-clip{position:absolute;left:0;top:0;width:390px;height:844px;border:0;background:transparent;pointer-events:none;color-scheme:light;
-  transform:scale(var(--rc-fs));transform-origin:0 0}
-.rc-frame[data-play="video"] .rc-clip,.rc-frame[data-play="clip"] .rc-vid{display:none}
-/* see-through "glass" buttons: the video shows through, blurred */
-.rc-glass{appearance:none;border:1px solid rgba(255,255,255,.26);color:#fff;font:inherit;
-  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));
-  -webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.06),0 10px 28px rgba(0,0,0,.36)}
-button.rc-glass{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s,border-color .2s,transform .2s cubic-bezier(.3,.9,.3,1)}
-button.rc-glass:hover{background-color:rgba(255,255,255,.12);border-color:rgba(255,255,255,.46)}
-button.rc-glass:active{transform:scale(.97)}
-button.rc-glass:focus-visible{outline:2px solid #fff;outline-offset:3px}
-
-/* under the video: which league is playing, then Play and the small pause button */
-.rc-ctl{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:9px}
-.rc-badge{display:flex;align-items:center;justify-content:center;gap:7px;height:12px;font-size:10px;line-height:1;color:rgba(255,255,255,.78);white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-.rc-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+/* the frame: hugs the clip, which fills it edge to edge */
+.rc-frame{position:absolute;left:50%;top:0;width:var(--rc-fw);height:var(--rc-vh);margin-left:calc(var(--rc-fw) / -2);border-radius:24px;overflow:hidden;z-index:2;isolation:isolate;
+  border:1px solid rgba(255,255,255,.1);background:#0d0d0d;color:var(--rc-text);box-sizing:content-box;margin-top:-1px;
+  box-shadow:0 30px 70px rgba(0,0,0,.42),0 8px 22px rgba(0,0,0,.26)}
+/* the faint highlight along the inside of the frame, on top of the clip */
+.rc-frame::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);pointer-events:none}
+.rc-screen{position:absolute;inset:0;overflow:hidden;background:#0d0d0d}
+.rc-tap{appearance:none;position:absolute;inset:0;z-index:2;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rc-tap:focus-visible{outline:2px solid rgba(255,255,255,.4);outline-offset:-3px}
+/* which league is playing: a small glass pill in the clip's top bar, where the recap's own mark would be */
+.rc-badge{position:absolute;z-index:3;left:calc(var(--rc-fs) * 14px);top:calc(var(--rc-fs) * 41px);transform:translateY(-50%);display:flex;align-items:center;height:20px;padding:0 8px;border-radius:99px;pointer-events:none;
+  font:700 8.5px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--rc-text);white-space:nowrap;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
 .rc-badge b{font-weight:700}
-.rc-btns{display:flex;align-items:center;gap:10px}
-.rc-pause{flex:none;width:58px;height:58px;padding:0;border-radius:50%;display:grid;place-items:center}
-.rc-pause[hidden]{display:none}
-.rc-save{height:46px;border-radius:99px;font:600 13.5px var(--f-body)}
-/* Play: one wide glass pill, the play mark in the site's orange */
-.rc-play{position:relative;overflow:hidden;flex:1;min-width:0;height:58px;padding:0 22px 0 6px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:14px;
-  font:700 16.5px var(--f-body);letter-spacing:.01em;text-shadow:0 1px 8px rgba(0,0,0,.45)}
-.rc-play-i{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#0d0d0d;
-  box-shadow:0 0 24px color-mix(in srgb,var(--accent) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
-.rc-play-i svg{margin-left:3px}
-.rc-play-t{padding-right:10px}
-.rc-play:hover .rc-play-i{transform:scale(1.08)}
-/* a slow strip of light crossing the button */
-.rc-play::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.2) 50%,transparent);transform:translateX(-120%);animation:rc-sheen 4.2s ease-in-out infinite}
-@keyframes rc-sheen{0%,55%{transform:translateX(-120%)}100%{transform:translateX(330%)}}
-.rc-play.rc-go{transform:scale(.96);background-color:rgba(255,255,255,.2)}
-.rc-play.rc-go .rc-play-i{transform:scale(1.16)}
 
-.rc-hint{margin:0;color:var(--muted);font-size:13.5px;text-align:center;text-wrap:balance}
+/* the one button, on its own under the frame: see-through glass, no accent colour */
+.rc-again{appearance:none;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;width:220px;max-width:calc(100vw - 32px);height:48px;padding:0 20px;border-radius:99px;
+  border:1px solid rgba(var(--rc-g),.14);background:rgba(var(--rc-g),.06);color:var(--rc-ink);font:600 15px Inter,var(--f-body);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);box-shadow:inset 0 1px 0 rgba(var(--rc-g),.08);
+  transition:background-color .2s,border-color .2s,transform .15s}
+.rc-again-i{flex:none;transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.rc-again:hover{background:rgba(var(--rc-g),.1);border-color:rgba(var(--rc-g),.22)}
+.rc-again:hover .rc-again-i{transform:rotate(-30deg)}
+.rc-again:active{transform:scale(.97)}
+.rc-again:focus-visible{outline:2px solid rgba(var(--rc-g),.4);outline-offset:2px}
 
-/* phone: the list of cards, a row you swipe sideways */
-.rc-chips{display:none}
-.rc-chip{appearance:none;flex:none;height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px var(--f-body);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:opacity .4s}
-.rc-chip b{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.06em}
-.rc-chip:disabled{opacity:.45;cursor:default}
-.rc-tab[data-state="unlocked"] .rc-chip b{color:var(--accent)}
+.rc-hint{margin:-4px 0 0;color:#a1a1aa;font-size:13.5px;text-align:center;text-wrap:balance}
 
 /* this tab uses less of the page's top and bottom space, so the whole screen fits without scrolling */
 body[data-tab="recap"].rc-on main{padding-block:18px 24px}
 
-/* tablet: smaller arrows; js drops the two outer cards */
-@media (max-width:1279px){.rc-tab{--rc-gap:12px;--rc-aw:48px}}
-/* phone */
+/* phone: no arrows; the neighbours peek in either side and the row is swiped */
 @media (max-width:699px){
-  .rc-tab{--rc-vh:clamp(360px,calc(100vh - 400px),600px);gap:10px}
-  .rc-frame{border-radius:26px}
-  .rc-row{width:100vw;gap:0}
+  .rc-tab{--rc-vh:min(clamp(340px,calc(100vh - 372px),600px),calc((100vw - 132px) * 844 / 390));gap:12px}
+  .rc-row{width:100vw;gap:0;border-radius:0}
   .rc-arrow{display:none}
-  .rc-rail::before{width:480px;height:520px}
-  .rc-chips{display:flex;gap:8px;width:100vw;overflow-x:auto;padding:2px 16px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
-  .rc-chips::-webkit-scrollbar{display:none}
-  .rc-chip{scroll-snap-align:start}
+  .rc-rail::before{width:460px;height:520px}
+  .rc-track{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
   .rc-hint{padding:0 20px}
 }
 @media (prefers-reduced-motion:reduce){
-  .rc-play::after{animation:none;display:none}
-  .rc-tab.rc-unlocking .rc-side-s,.rc-tab.rc-unlocking .rc-badge{animation:none}
-  .rc-side,.rc-side[data-off],.rc-chip,.rc-lock,button.rc-glass,.rc-play-i,.rc-amb canvas{transition:none!important}
+  .rc-side,.rc-prev,.rc-lock,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip{transition:none!important}
+  .rc-again:hover .rc-again-i{transform:none}
+  .rc-shake{animation:none}
 }
