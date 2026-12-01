@@ -408,9 +408,9 @@
     doneAt = finishedAt(card);
     draw();
     if (TAB) tellSite({ rc: 'card', i: c, paused: st.paused });
-    if (c === LAST) watched();
+    watched();   // opening the recap is enough: the Recap tab unlocks its side cards once the slideshow is closed
   }
-  // Reaching the last card counts as "watched": the site's Recap tab unlocks after it (js/recap-tab.js).
+  // Opening the user's own recap counts as "watched": the site's Recap tab unlocks after it closes (js/recap-tab.js).
   // Kept in this browser straight away; the Recap tab saves it to the account.
   var toldWatched = false;
   function watched() {

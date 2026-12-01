@@ -58,6 +58,11 @@
 /* before the recap has been watched the previews are blurred; unlocking lifts the blur one card after another (--d, set by js) */
 .rc-tab[data-state="locked"] .rc-prev{filter:blur(10px);transform:scale(1.08)}
 .rc-shake{animation:rc-shake .36s ease}
+/* the unlock reveal, once, when the user comes back out of the recap (--d: nearest cards first, set by js) */
+.rc-revealing .rc-prev{animation:rc-reveal .7s cubic-bezier(.22,1,.36,1) var(--d,0ms) both}
+.rc-revealing .rc-cap{animation:rc-reveal-cap .6s cubic-bezier(.22,1,.36,1) calc(var(--d,0ms) + 120ms) both}
+@keyframes rc-reveal{from{filter:blur(10px);opacity:.55;transform:translateY(10px) scale(1.06)}to{filter:blur(0);opacity:1;transform:none}}
+@keyframes rc-reveal-cap{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes rc-shake{0%,100%{translate:0 0}25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
 
 /* the frame: hugs the clip, which fills it edge to edge */
@@ -158,5 +163,5 @@ body[data-tab="recap"].rc-on main{padding-block:18px 24px}
 @media (prefers-reduced-motion:reduce){
   .rc-side,.rc-prev,.rc-lock,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip,.rc-savev,.rc-savep,.rc-savev-i>*,.rc-vtoast{transition:none!important}
   .rc-again:hover .rc-again-i{transform:none}
-  .rc-shake{animation:none}
+  .rc-shake,.rc-revealing .rc-prev,.rc-revealing .rc-cap{animation:none}
 }
