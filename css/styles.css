@@ -2514,7 +2514,23 @@ body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="rec
 .tmo-pos.p-QB{background:#8A4FD8}.tmo-pos.p-RB{background:#0E9E6E}.tmo-pos.p-WR{background:#2F74E0}.tmo-pos.p-TE{background:#D9731A}
 .tmo-nm{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .tmo-nm b{font-weight:650;font-size:14px;overflow:hidden;text-overflow:ellipsis}
-.tmo-nm small{color:var(--muted);font-size:11.5px;margin-top:2px}
+.tmo-nm small{color:var(--muted);font-size:11.5px;margin-top:3px;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tmo-nm small>span:last-child{overflow:hidden;text-overflow:ellipsis}
+/* position|team chip: the position half is the position chip as it was; the team half is in the team's main color */
+.tmo-chip{display:inline-flex;flex:none;border-radius:5px;overflow:hidden;vertical-align:middle}
+.tmo-chip .tmo-pos{border-radius:0}
+.tmo-tm{display:inline-grid;place-items:center;min-width:32px;height:22px;padding:0 4px;box-sizing:border-box;font:700 10.5px/1 var(--f-body);letter-spacing:.04em;background:var(--tb);color:var(--tf);flex-shrink:0}
+.tmo-tm.fa{background:var(--surface-3);color:var(--muted)}
+/* jersey tile (jersey() in js/app.js), between the rank and the name */
+.tmo-jy{position:relative;flex:none;display:block;width:40px;height:40px;line-height:0;border-radius:23.4%}
+.tmo-jy svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+.tmo-jy .tmn-injb{width:17px;height:17px;right:-5px;bottom:-5px}.tmo-jy .tmn-injb svg{width:17px;height:17px}
+/* very dark team colors (LV, CHI, NE...) get a soft grey outline on the dark theme so they don't sink into the page */
+:root{--tm-ring:transparent}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--tm-ring:rgba(255,255,255,.3)}}
+:root[data-theme="dark"]{--tm-ring:rgba(255,255,255,.3)}
+.tmo-jy.dk{box-shadow:0 0 0 1px var(--tm-ring)}
+.tmo-tm.dk{box-shadow:inset 0 0 0 1px var(--tm-ring);border-radius:0 5px 5px 0}
 .tmo-diff{display:inline-block;font:600 12px/1 var(--f-mono);padding:4px 7px;border-radius:5px;white-space:nowrap}
 .tmo-diff.up{color:var(--good);background:var(--good-soft)}.tmo-diff.dn{color:var(--bad);background:var(--bad-soft)}.tmo-diff.z{color:var(--muted)}
 .tmo-link{font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}.tmo-link:hover{text-decoration:underline}
@@ -2685,7 +2701,14 @@ body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
   .tmo-table th:nth-child(7),.tmo-table td:nth-child(7){display:none}
   .tmo-unlock{padding:0 14px}.tmo-unlock span{white-space:normal}
   .tmo-table td:nth-child(2){white-space:normal}
-  .tmo-pl{gap:8px}.tmo-pos{width:28px}
+  .tmo-pl{gap:8px}.tmo-pos{width:28px}.tmo-tm{min-width:28px}
+  .tmo-jy{width:28px;height:28px}.tmo-jy .tmn-injb,.tmo-jy .tmn-injb svg{width:14px;height:14px}
+  .tmo-nm small{gap:3px}.tmo-table .tmo-pl{gap:6px}
+  .tmo-table td:nth-child(1){padding-right:3px}.tmo-table td:nth-child(2){padding-left:5px;padding-right:2px}
+  /* fixed columns so a long subtitle trims instead of pushing vs Market off the screen */
+  .tmo-table td:nth-child(2){width:100%;max-width:0}
+  .tmo-table th:nth-child(3),.tmo-table th:nth-child(4){white-space:normal;line-height:1.2}.tmo-table th:nth-child(4){min-width:58px}
+  .tmo-table td:nth-child(2) .tmo-pl{display:flex;max-width:100%}.tmo-table .tmo-nm{flex:1}
   .tmo-nm b{font-size:13.5px}
   .tmo-rkc{width:auto}
   .tmo-why-in,.tmo-facts{grid-template-columns:1fr}.tmo-wb{grid-template-columns:110px 1fr 30px}
