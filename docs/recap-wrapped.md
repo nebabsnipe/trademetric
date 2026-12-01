@@ -259,3 +259,12 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
 - **Phones:** the share sheet when the phone can share a file, otherwise a download. If making the video took longer than the phone allows between a tap and the share sheet, the button turns into "Tap to save" and one more tap opens it.
 - **The last card's own Save video** (records while it plays, in a sheet) is unchanged.
 - **Checked** in Chrome at 1280 and 390, dark and light, with the sample league's numbers standing in for a real league: a 16.2 second, 486 frame, 1080x1920 H.264 MP4 of about 12 MB that decodes cleanly; about 12 seconds to save on a desktop, about 52 seconds with the processor slowed four times as a stand-in for a phone. **Not yet checked on a real iPhone or Android phone, or with a real league.**
+
+## Save photo on the Recap tab, smaller Save video, tidier last card (2026-12-01, owner's request)
+
+- **Recap tab, under the frame:** Watch again, then **Save photo**, then a small round **Save video** icon button (glass, 48px, "Save video" label on hover with a mouse). On a phone Watch again sits on top and the other two share the row below.
+- **Save photo** saves the card showing in the frame (your own league only, after watching) as the same 1080x1920 PNG as Save card in the slideshow, named the same way (`trademetric-recap-<year>-<number>-<card>.png`). It pauses the frame on that card. Share sheet on phones, download elsewhere. Working ring, a "Saved" message, or "Couldn't save. Try again." with a Sentry report.
+- **Save video** works as before (frame-by-frame MP4); the round button grows into a pill with `Saving… 40%` and a small x while it works, then shrinks back. On a phone Save photo steps back to its icon meanwhile so the row fits.
+- **Last card (12) in the slideshow:** its Save video, Save image and Share buttons are gone. The recap card now sits centred with one quiet glass Watch again under it. It can still be saved with Save card in the top bar. `js/recap-video.js` is no longer loaded by the slideshow page; the Recap tab loads it when Save video is pressed.
+- `js/recap-save.js` now reads the fonts from the card page itself, so a photo saved from the main site has exactly the slideshow's fonts.
+- **Checked** in Chrome at 1280 and 390 (dark and light): photo saved in under a second, video progress and cancel, last card at both sizes, no page scroll, no console errors. Not yet checked on a real phone or a real league.

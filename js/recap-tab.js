@@ -15,6 +15,7 @@
   var LOCK = '<svg class="rc-lock" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var REPLAY = '<svg class="rc-again-i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
   var SAVE_I = '<span class="rc-savev-i"><svg class="rc-savev-dl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 15.5V18a1.5 1.5 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 18v-2.500"/></svg><svg class="rc-savev-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.200 4.200L18.500 8"/></svg><i class="rc-savev-ring"></i></span>';
+  var VIDEO_I = '<span class="rc-savev-i"><svg class="rc-savev-dl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3"/></svg><svg class="rc-savev-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.200 4.200L18.500 8"/></svg><i class="rc-savev-ring"></i></span>';
   var CLOSE_I = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
   var CHEV = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var reduce = function () { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; };
@@ -124,11 +125,14 @@
         '</div>' +
         '<button class="rc-arrow" type="button" data-rc-move="1" aria-label="Next card">' + CHEV('M9.5 5.5L16 12l-6.5 6.5') + '</button>' +
       '</div>' +
-      /* under the frame: Watch again, and (once the recap has been watched) Save video beside it */
+      /* under the frame: Watch again, then (once the recap has been watched) Save photo and a small round Save video */
       '<div class="rc-acts">' +
         '<button class="rc-again" type="button">' + REPLAY + '<span class="rc-again-t"></span></button>' +
-        '<span class="rc-savev-w" hidden><button class="rc-savev" type="button" data-state="idle">' + SAVE_I + '<span class="rc-savev-t">Save video</span></button>' +
-          '<button class="rc-savev-x" type="button" aria-label="Cancel saving the video" title="Cancel" hidden>' + CLOSE_I + '</button></span>' +
+        '<span class="rc-saves" hidden>' +
+          '<button class="rc-savep" type="button" data-state="idle" aria-label="Save this card as a photo">' + SAVE_I + '<span class="rc-savep-t">Save photo</span></button>' +
+          '<span class="rc-savev-w"><button class="rc-savev" type="button" data-state="idle" aria-label="Save video" data-tip="Save video">' + VIDEO_I + '<span class="rc-savev-t"></span></button>' +
+            '<button class="rc-savev-x" type="button" aria-label="Cancel saving the video" title="Cancel" hidden>' + CLOSE_I + '</button></span>' +
+        '</span>' +
       '</div>' +
       '<div class="rc-vtoast" role="status" aria-live="polite" hidden></div>' +
       '<p class="rc-hint"></p>' +
@@ -245,19 +249,21 @@
     post({ rc: 'toggle' });
   }
 
-  /* ---------- Save video (js/recap-video-save.js makes the file; this is the button) ----------
-     Only for the user's own league, after the recap has been watched: hidden while locked, and never for the sample league. */
+  /* ---------- Save photo (js/recap-save.js) and Save video (js/recap-video-save.js): the buttons under the frame ----------
+     Only for the user's own league, after the recap has been watched: hidden while locked, and never for the sample league.
+     Save photo saves the card showing in the frame; Save video is the small round button beside it. Separate code, separate files. */
   function ownData() { return T.unlocked && T.mine && T.data && !T.data.sample ? T.data : null; }
   function saveVis() {
-    var w = T.el && q('.rc-savev-w'); if (!w) return;
-    var on = !!(ownData() && window.rcVideoSave);
+    var w = T.el && q('.rc-saves'); if (!w) return;
+    var on = !!(ownData() && window.rcVideoSave && window.rcSave);
+    if (on && w.hidden) window.rcSave.warm();
     if (!on && T.save) { if (T.save.ctl) T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); }
     w.hidden = !on; q('.rc-tab').classList.toggle('rc-has-save', on);
   }
   function saveSet(state, text) {
     var b = T.el && q('.rc-savev'); if (!b) return;
     b.dataset.state = state; b.setAttribute('aria-busy', state === 'busy' ? 'true' : 'false');
-    q('.rc-savev-t').textContent = text || (state === 'done' ? 'Saved' : state === 'tap' ? 'Tap to save' : 'Save video');
+    q('.rc-savev-t').textContent = text || (state === 'tap' ? 'Tap to save' : '');   // the round button only shows words while it works
     q('.rc-savev-x').hidden = state !== 'busy';
   }
   function vToast(msg) {
@@ -284,6 +290,23 @@
       .then(function (made) { if (ctl.cancelled) return; return V.deliver(made.blob, made.name, title).then(function (how) { saveDone(how, made); }); })
       .catch(function (e) { if (ctl.cancelled || (e && e.cancelled)) return; saveFail(e); })
       .then(function () { if (T.el && T.el.isConnected) sync(); });
+  }
+  /* Save photo: the card in the frame, finished, as a 1080x1920 PNG (the same image as Save card in the slideshow) */
+  window.rcShotData = function () { return ownData(); };   // the off-screen copy of the card reuses the recap the frame already loaded
+  function photoSet(state) { var b = T.el && q('.rc-savep'); if (!b) return; b.dataset.state = state; b.setAttribute('aria-busy', state === 'busy' ? 'true' : 'false'); q('.rc-savep-t').textContent = state === 'done' ? 'Saved' : 'Save photo'; }
+  function savePhoto() {
+    var P = window.rcSave, D = ownData(), c = T.cards[T.cur]; if (!P || !D || !c || T.photo) return;   // one at a time
+    var n = 0; CARDS.forEach(function (x, i) { if (x[0] === c[0]) n = i + 1; });
+    T.photo = true; photoSet('busy');
+    if (!T.paused) post({ rc: 'toggle' });   // the clip pauses on the card being saved
+    P.card({ key: c[0] })
+      .then(function (blob) { return P.deliver(blob, P.name(D.league.year, n, c[0]), 'My ' + D.league.year + ' recap'); })
+      .then(function (how) {
+        T.photo = false;
+        if (how === 'cancelled') { photoSet('idle'); return; }
+        photoSet('done'); vToast('Saved');
+        setTimeout(function () { if (!T.photo) photoSet('idle'); }, 1500);
+      }, function (e) { T.photo = false; photoSet('idle'); vToast("Couldn't save. Try again."); P.report(e, 'tab-' + c[0]); });
   }
   function saveCancel() { if (!T.save || !T.save.ctl) return; T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); sync(); }
 
@@ -351,6 +374,7 @@
     if (t.closest('.rc-again') && T.el.contains(t)) { play(); return; }
     if (t.closest('.rc-savev-x') && T.el.contains(t)) { saveCancel(); return; }
     if (t.closest('.rc-savev') && T.el.contains(t)) { saveVideo(); return; }
+    if (t.closest('.rc-savep') && T.el.contains(t)) { savePhoto(); return; }
     if (t.closest('.rc-tap') && T.el.contains(t)) { tapClip(e); return; }
     var mv = t.closest('[data-rc-move]');
     if (mv && T.el.contains(mv)) { step(+mv.dataset.rcMove); return; }

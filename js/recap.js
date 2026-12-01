@@ -437,10 +437,7 @@
     prev: function () { show(st.card - 1); },
     replay: function () { show(0); },
     togglePause: function () { setPaused(!st.paused); },
-    saveVideo: function () { if (!window.rcVideo || !window.rcVideo.supported()) { toast('This browser can’t record video. Save the image instead.'); return; } setPaused(true); window.rcVideo.make(D); },
-    saveCard: function () { if (!waiting) saveCard(CARDS[st.card]); },                  // the round button in the top bar: the card on screen
-    saveImage: function () { saveCard(CARDS[LAST]); },                                  // the last card's own button: the same image, made the same way
-    shareImage: function () { saveCard(CARDS[LAST], true); }                            // the same image, straight to the share sheet where there is one
+    saveCard: function () { if (!waiting) saveCard(CARDS[st.card]); }                   // the round button in the top bar: the card on screen (the last card has no save buttons of its own any more)
   };
 
   /* ---------- Save card: the image is made by js/recap-save.js; this is the button's states and the small toast ---------- */

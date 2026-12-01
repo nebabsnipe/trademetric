@@ -18,14 +18,14 @@
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   /* ---------- fonts: the site's own font files, packed into the image so it never falls back to a system font ---------- */
-  var fontCss = null, fileCache = {};
-  function fontSheet() {
-    if (fontCss) return fontCss;
-    var link = document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
+  var sheets = {}, fileCache = {};
+  function fontSheet(doc) {
+    var link = (doc || document).querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
     if (!link) return Promise.reject(new Error('recap-save: no font stylesheet'));
-    fontCss = fetch(link.href).then(function (r) { if (!r.ok) throw new Error('recap-save: fonts ' + r.status); return r.text(); })
+    if (sheets[link.href]) return sheets[link.href];
+    var fontCss = sheets[link.href] = fetch(link.href).then(function (r) { if (!r.ok) throw new Error('recap-save: fonts ' + r.status); return r.text(); })
       .then(function (css) { return (css.match(/@font-face\s*\{[^}]*\}/g) || []).map(function (b) { return { css: b, url: (/url\(([^)]+)\)/.exec(b) || [])[1], ranges: ranges(b) }; }); });
-    fontCss.catch(function () { fontCss = null; });
+    fontCss.catch(function () { delete sheets[link.href]; });
     return fontCss;
   }
   // "unicode-range: U+0000-00FF, U+0131" -> [[0,255],[305,305]]; a block with no range covers everything
@@ -43,15 +43,15 @@
     return fileCache[url];
   }
   // the @font-face rules needed for this text, with each font file written into the rule itself
-  function fontsFor(text) {
+  function fontsFor(text, doc) {
     var codes = [], seen = {};
     Array.from(text).forEach(function (ch) { var c = ch.codePointAt(0); if (!seen[c]) { seen[c] = 1; codes.push(c); } });
-    return fontSheet().then(function (faces) {
+    return fontSheet(doc).then(function (faces) {
       var need = faces.filter(function (f) { return f.url && covers(f, codes); });
       return Promise.all(need.map(function (f) { return dataUrl(f.url.replace(/["']/g, '')).then(function (d) { return f.css.replace(f.url, '"' + d + '"'); }); }));
     }).then(function (rules) { return rules.join('\n'); });
   }
-  function warm() { fontsFor('TradeMetric trademetric.app 0123456789').catch(function () {}); }
+  function warm() { if (document.querySelector('link[href*="/css/recap.css"]')) fontsFor('TradeMetric trademetric.app 0123456789').catch(function () {}); }   // the recap page only: elsewhere the card page brings its own fonts
 
   /* ---------- the card, off screen, on its finished frame ---------- */
   function shot(key) {
@@ -79,7 +79,7 @@
     Array.prototype.forEach.call(doc.styleSheets, function (s) { try { Array.prototype.forEach.call(s.cssRules, function (r) { css += r.cssText + '\n'; }); } catch (e) {} });   // the font sheet is on another site and is packed separately
     var clone = root.cloneNode(true);
     Array.prototype.forEach.call(clone.querySelectorAll('[hidden],template,script'), function (el) { el.remove(); });
-    return fontsFor(clone.textContent).then(function (fonts) {
+    return fontsFor(clone.textContent, doc).then(function (fonts) {
       var xml = new XMLSerializer().serializeToString(clone);
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + CW + ' ' + CH + '">' +
         '<foreignObject x="0" y="0" width="' + CW + '" height="' + CH + '"><div xmlns="http://www.w3.org/1999/xhtml" class="rc-shot" style="width:' + CW + 'px;height:' + CH + 'px">' +

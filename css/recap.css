@@ -168,3 +168,12 @@ html.rc-shot #rc-stage{width:474.75px!important;transform:none!important;margin:
 .rc-shot [data-if="s11"]>div{justify-content:center}
 .rc-shot [data-if="s11"]>div>:not([data-share-card]){display:none!important}
 .rc-shot-foot{position:absolute;left:66px;right:66px;bottom:16px;z-index:6;display:flex;justify-content:space-between;align-items:center;font:700 11px/1 Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#71717a}
+
+/* the last card: the recap card centred, and one quiet glass Watch again under it (its old save buttons are gone:
+   Save card in the top bar saves it, and Save photo / Save video live on the Recap tab) */
+.rc-end{display:flex;justify-content:center;pointer-events:auto;position:relative;z-index:6}
+.rc-end-again{appearance:none;height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;border-radius:99px;cursor:pointer;font:600 14px Inter,sans-serif;color:#f4f4f5;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);transition:background .15s ease,border-color .15s ease,transform .12s ease}
+.rc-end-again:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22)}
+.rc-end-again:active{transform:scale(.97)}
+.rc-end-again:focus-visible{outline:2px solid rgba(255,255,255,.4);outline-offset:2px}
