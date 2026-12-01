@@ -47,6 +47,8 @@ html{background:#050505}
 .rc-gate a.rc-btn{align-self:flex-start;height:48px;padding:0 22px;border-radius:12px;background:#fafafa;color:#0d0d0d;font:700 15px Inter,sans-serif;display:flex;align-items:center;text-decoration:none}
 @keyframes rc-pulse{0%,100%{opacity:.35}50%{opacity:1}}
 .rc-pulse{animation:rc-pulse 1.4s ease-in-out infinite}
+/* every story card sits in the middle of the space under the top bar, not hung from the top with a gap below */
+#rc-root>[data-if^="s"]>div:not([aria-hidden]){justify-content:center}
 /* trades with lots of players: tighter chips so everything fits */
 .rc-tight .rc-chip{padding-top:8px!important;padding-bottom:8px!important}
 .rc-tight{gap:10px!important}
