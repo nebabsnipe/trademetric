@@ -49,16 +49,19 @@
   function uid() { return (typeof USER !== 'undefined' && USER && USER.id) || ''; }
   function localAll() { try { return JSON.parse(localStorage.getItem(SEEN_LS) || '{}') || {}; } catch (e) { return {}; } }
   function localMine(k) { var v = localAll()[k], u = uid(); return !!(u && v && typeof v === 'object' && v.u === u); }
-  function acctSeen() { try { return (typeof acctGet === 'function' && acctGet('recapSeen', null)) || {}; } catch (e) { return {}; } }
+  /* Right after sign-in the saved data on screen can still be the previous user's on this browser, until the account
+     loads. Only read or write the account's "watched" list once it is this user's own. */
+  function acctReady() { var u = uid(); try { return !!(u && S && (S.owner === u || (typeof CLOUD !== 'undefined' && CLOUD.ready))); } catch (e) { return false; } }
+  function acctSeen() { if (!acctReady()) return {}; try { return (typeof acctGet === 'function' && acctGet('recapSeen', null)) || {}; } catch (e) { return {}; } }
   function markSeen(k) {
     var u = uid(); if (!k || !u) return;
     var l = localAll(); if (!localMine(k)) { l[k] = { t: Date.now(), u: u }; try { localStorage.setItem(SEEN_LS, JSON.stringify(l)); } catch (e) {} }
-    var a = acctSeen(); if (!a[k] && typeof acctSet === 'function') { var n = {}; for (var x in a) n[x] = a[x]; n[k] = l[k].t || Date.now(); try { acctSet('recapSeen', n); } catch (e) {} }
+    var a = acctSeen(); if (acctReady() && !a[k] && typeof acctSet === 'function') { var n = {}; for (var x in a) n[x] = a[x]; n[k] = l[k].t || Date.now(); try { acctSet('recapSeen', n); } catch (e) {} }
   }
   function unlockedNow() {
     var k = seenKey(); if (!k) return false;
     var a = !!acctSeen()[k], l = localMine(k);
-    if (a !== l) markSeen(k);   // one copy has it and the other does not: bring them level (the browser copy only counts if it is this user's)
+    if (a !== l && acctReady()) markSeen(k);   // one copy has it and the other does not: bring them level (the browser copy only counts if it is this user's)
     return a || l;
   }
 
