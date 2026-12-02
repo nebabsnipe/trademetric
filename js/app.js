@@ -862,6 +862,7 @@ function fairness(give,get,partnerId,mode=RATE_MODE,pre){
 /* rq (optional, from the "tell us what you want" box): {ok(give,get), must:[ids]} screens the same candidates by a request before
    the per-shape cap, so deals that fit it aren't crowded out. Requested lists aren't cached here (twIdeas caches them). */
 function allTrades(loose=false,rq=null){
+  if(tradesClosed())return [];
   if(!rq){if(!loose&&TR_CACHE.v===VER)return TR_CACHE.list;if(loose&&TR_LOOSE.v===VER)return TR_LOOSE.list}
   const me=myTeam();if(!me||me.players.length<2){TR_CACHE={v:VER,list:[]};return []}
   const ok=id=>byId[id].pos!=='DST'&&byId[id].pos!=='K'&&(tval(id)>=.3||marketValue(id)>=.5);
@@ -1367,14 +1368,16 @@ function twClear(){TW.prefs=null;TW.text='';TW.loose=false;TW.err='';sugSkip=0;t
 function renderTrade(){
   $('trade-kicker').textContent=`${S.league.name||'My League'} · ${leagueTagline(S.league)}`;$('tr-intro').innerHTML=TR_INTRO[trView];
   document.querySelectorAll('#tr-seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.trv===trView));$('tr-build').hidden=trView!=='build';$('tr-ideas').hidden=trView!=='ideas';
-  if(typeof tdlTrade==='function')tdlTrade();twSync();twPaint();const tw=TW.prefs?twIdeas():null,fitOf=new Map((tw||[]).map(x=>[x.t,x.fit]));
+  if(typeof tdlTrade==='function')tdlTrade();const shut=tradesClosed();$('tw').hidden=shut;$('refresh-trades').hidden=shut;
+  if(shut){$('suggestions').innerHTML=`<div class="card" style="grid-column:1/-1"><p class="empty" style="margin:0">The trade deadline in ${esc(S.league.name||'this league')} has passed, so there are no more trade ideas this season. You can still use the trade builder to compare players.</p></div>`;$('sug-note').textContent='';$('tr-n').textContent=''}
+  else{twSync();twPaint();const tw=TW.prefs?twIdeas():null,fitOf=new Map((tw||[]).map(x=>[x.t,x.fit]));
   let sug=tw?tw.map(x=>x.t):pickDiverse(allTrades(),3,sugSkip);if(!tw)sugPool=allTrades().length;
   /* fill with alternatives from other teams; they may reuse one of your players, since you'd only make one of these deals */
   if(!tw&&sug.length<3){const used=new Set(sug.map(t=>t.team)),pool=allTrades(true).filter(t=>!used.has(t.team)&&!sug.some(x=>x.get.some(id=>t.get.includes(id))&&x.give.join()===t.give.join()));sug=sug.concat(pickDiverse(pool,3-sug.length,0,true,sug.some(t=>t.give.concat(t.get).some(id=>byId[id].pos==='QB'))?1:0))}
   $('suggestions').innerHTML=sug.length?(()=>{const used=new Set();return sug.map(t=>tradeCardHtml(t,tradeTitle(t,null,used),false,fitOf.get(t))).join('')})()
     :tw?`<div class="card tw-empty"><p class="empty">${TW.loose?'Still nothing fits, even loosened. Clear the request to see the normal ideas.':'No trade ideas fit that request.'}</p><button class="btn" ${TW.loose?'data-twclear':'data-twloose'}>${TW.loose?'Clear request':'Loosen request'}</button></div>`
     :`<div class="card" style="grid-column:1/-1"><p class="empty" style="margin:0">No fair trades found. Add the other rosters in League Hub.</p></div>`;
-  $('sug-note').textContent=sug.length?tw?`${sug.length} idea${sug.length===1?'':'s'} that fit${TW.loose?' loosely':''}`:`${sug.length} idea${sug.length===1?'':'s'} for ${myTeam().name}`:'';$('tr-n').textContent=sug.length||'';
+  $('sug-note').textContent=sug.length?tw?`${sug.length} idea${sug.length===1?'':'s'} that fit${TW.loose?' loosely':''}`:`${sug.length} idea${sug.length===1?'':'s'} for ${myTeam().name}`:'';$('tr-n').textContent=sug.length||''}
   const me=myTeam();TD.give=TD.give.filter(id=>me.players.includes(id));TD.get=TD.get.filter(id=>OWN[id]&&OWN[id]!==S.me);
   const card=(id,kind)=>{const p=byId[id],g=G[id];
     return `<div class="tb-card ${kind}${TD.fresh===id?' fresh':''}">${av(p,'md')}<div class="tb-meta"><span class="tb-name"><button class="pname" data-open="${id}">${esc(p.n)}</button>${tagHtml(id)}</span><span class="psub">${p.pos}${V.posRank[id]} · ${p.t} · ${oppHtml(id)}</span>
@@ -1525,7 +1528,7 @@ It is Week ${WEEK}. My team "${me.name}" power rank ${mine.rank}/${S.teams.lengt
 My lineup:\n${LU.slots.map(s=>`- ${s.label}: ${s.p?line(s.p.id):'EMPTY'}`).join('\n')}
 My bench:\n${LU.bench.map(id=>'- '+line(id)).join('\n')||'- none'}
 Other teams (top players, needs):\n${st.rows.filter(r=>r.T.id!==S.me&&r.n).map(r=>`- ${r.T.name} [needs ${r.needs.join('/')||'none'}]: ${[...r.T.players].sort((a,b)=>tv(b)-tv(a)).slice(0,6).map(id=>`${byId[id].n} ${byId[id].pos}${G[id].tag?' '+G[id].tag.toUpperCase():''}`).join(', ')}`).join('\n')}
-Best free agents: ${V.list.filter(p=>!OWN[p.id]).slice(0,8).map(p=>`${p.n} ${p.pos} ${f1(V.pts[p.id])}/G`).join('; ')}`;
+Best free agents: ${V.list.filter(p=>!OWN[p.id]).slice(0,8).map(p=>`${p.n} ${p.pos} ${f1(V.pts[p.id])}/G`).join('; ')}${tradesClosed()?'\nThis league\'s trade deadline has passed, so trades are no longer allowed. Do not suggest trades or players to trade for; stick to lineups and free-agent pickups.':''}`;
 }
 let asking=false,BRIEF_CACHE={v:-1};
 function bestPickups(){if(BRIEF_CACHE.v===VER)return BRIEF_CACHE.d;const me=myTeam(),before=lineup(me.players,projV).total;
@@ -1540,9 +1543,9 @@ function renderBriefing(){const el=$('briefing');if(!el)return;const me=myTeam()
   const pk=bestPickups()[0];if(pk&&pk.g>.2)items.push({k:'Pickup',h:`<p>Add <b>${esc(pk.p.n)}</b> (${pk.p.pos}, ${pk.p.t})${pk.drop?` and drop ${esc(byId[pk.drop].n)}`:''}. That adds ${f1(pk.g)} points a week to your lineup.</p>`,acts:[[`Add ${pk.p.n}`,`add|${pk.p.id}|${pk.drop||''}`],['View','view|'+pk.p.id]]});
   else items.push({k:'Pickup',h:'<p>No available player improves your lineup this week. Hold your waiver priority.</p>',acts:[]});
   const tr=pickDiverse(allTrades(),1)[0];if(tr){const fr=fairness(tr.give,tr.get,tr.team,RATE_MODE,tr.e);items.push({k:'Trade',h:`<p>Send ${tr.give.map(x=>esc(byId[x].n)).join(' and ')} to ${esc(teamById(tr.team).name)} for ${tr.get.map(x=>esc(byId[x].n)).join(' and ')}. ${fr.label}${tr.myGain>=.3?`, and it adds ${f1(tr.myGain)} points a week`:', and it adds long-term value'}.</p>`,acts:[['Open in trade builder',`trade|${tr.give.join(',')}|${tr.get.join(',')}`]]})}
-  const bl=POOL.filter(p=>G[p.id].buy&&OWN[p.id]&&OWN[p.id]!==S.me).sort((a,b)=>V.pts[b.id]-V.pts[a.id])[0];
+  const bl=!tradesClosed()&&POOL.filter(p=>G[p.id].buy&&OWN[p.id]&&OWN[p.id]!==S.me).sort((a,b)=>V.pts[b.id]-V.pts[a.id])[0];
   if(bl)items.push({k:'Buy low',h:`<p><b>${esc(bl.n)}</b> on ${esc(teamById(OWN[bl.id]).name)}. ${esc(G[bl.id].buy[0])}</p>`,acts:[['View',`view|${bl.id}`]]});
-  el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} briefing</h2>${AI?'<button class="btn small" data-q="Walk me through my Week ${WEEK} game plan: my lineup, my matchup, the best pickup and one trade worth making.">Talk me through it</button>':''}</div>
+  el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} briefing</h2>${AI?`<button class="btn small" data-q="Walk me through my Week ${WEEK} game plan: my lineup, my matchup, the best pickup${tradesClosed()?'':' and one trade worth making'}.">Talk me through it</button>`:''}</div>
    <div class="brief-grid">${items.map(x=>`<div class="brief"><span class="k">${x.k}</span>${x.h}${x.acts.length?`<div class="acts">${x.acts.map(([l,a])=>`<button class="btn small" data-act="${a}">${esc(l)}</button>`).join('')}</div>`:''}</div>`).join('')}</div>`}
 function doAct(a){const [k,x,y]=a.split('|');
   if(k==='goto'){location.hash=x;setTimeout(()=>{const el=$(y);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},80)}
@@ -1550,7 +1553,7 @@ function doAct(a){const [k,x,y]=a.split('|');
   else if(k==='add'){if(OWN[x]){toast(byId[x].n+' is already on a team');return}if(y)assign(y,null);assign(x,S.me);toast(`Added ${byId[x].n}${y?', dropped '+byId[y].n:''}`);render()}
   else if(k==='trade')loadTrade(`${x}|${y||''}`)}
 function renderHist(){const done=(S.chat||[]).filter(x=>x.status==='done');$('hist').innerHTML=done.length?done.slice().reverse().map(x=>`<button class="hist-item" data-hjump="${x.id}"><span>${esc(x.q)}</span><span class="note">${new Date(x.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></button>`).join(''):'<p class="empty" style="margin:0">Your questions show up here.</p>'}
-function renderHelper(){renderBriefing();renderHist();renderAnswers()}
+function renderHelper(){const shut=tradesClosed();document.querySelectorAll('#quick [data-trq]').forEach(b=>b.hidden=shut);renderBriefing();renderHist();renderAnswers()}
 function sparkSvg(id){const pts=G[id].pts.filter(x=>x!==null);if(pts.length<2)return '';const mx=Math.max(...pts,1),w=200,h=30,step=w/(pts.length-1);
   const xy=pts.map((v,i)=>[i*step,h-3-(v/mx)*(h-6)]);const path=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path} L${w} ${h} L0 ${h}Z" fill="var(--accent-soft)"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${xy[xy.length-1][0]}" cy="${xy[xy.length-1][1]}" r="3" fill="var(--accent)"/></svg>`}
@@ -1855,6 +1858,9 @@ async function sleeperImport(i){
    ESPN: an exact date and time. Kept on the league as {wk} or {at}; null when there isn't one. */
 function sleeperTdl(z){const w=+(z&&z.trade_deadline)||0;return w>=1&&w<=18?{wk:w}:null}
 function espnTdl(st){const t=+(st&&st.tradeSettings&&st.tradeSettings.deadlineDate)||0;return t>0?{at:t}:null}
+/* true once the current league's trade deadline has passed: no trade ideas or trade advice after that */
+function tradesClosed(lg){lg=lg||(typeof S!=='undefined'&&S&&S.league);const d=lg&&lg.tdl;if(!d)return false;
+  if(d.at)return Date.now()>+d.at;if(d.wk){const at=typeof tdlAt==='function'?tdlAt(lg):null;return at?Date.now()>at:WEEK>d.wk}return false}
 function setTdl(lg,v){if(!lg)return false;if(JSON.stringify(lg.tdl||null)===JSON.stringify(v||null))return false;lg.tdl=v||null;return true}
 /* which injury designations a Sleeper league allows in IR */
 function sleeperIrOk(z){z=z||{};return ['IR','PUP'].concat(z.reserve_allow_out?['O']:[],z.reserve_allow_doubtful?['D']:[],z.reserve_allow_sus?['SUS']:[])}
