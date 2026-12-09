@@ -519,7 +519,10 @@ const SLOT_ORDER=['QB','RB','WR','TE','FLEX','SF','K','DST'];
 let LIVE_LU=null,PLAT=null;
 const SLEEPER_SLOT={QB:'QB',RB:'RB',WR:'WR',TE:'TE',FLEX:'FLEX',REC_FLEX:'FLEX',WRRB_FLEX:'FLEX',SUPER_FLEX:'SF',K:'K',DEF:'DST'};
 function realLineup(tid){let r=LIVE_LU&&LIVE_LU[tid];if(!r&&S.real&&S.real.lineups&&S.real.lineupWeek===WEEK)r=S.real.lineups[tid];if(!r||!r.length)return null;
-  return {slots:r.map(x=>({label:x.label,el:x.el,p:x.id&&byId[x.id]||null})),bench:[],total:0,real:true}}
+  /* line the set starters up with the league's slots. A slot the owner left open (ESPN leaves it out entirely) stays Empty and scores 0 */
+  const sl=S.league.slots||{},want={QB:sl.QB||0,RB:sl.RB||0,WR:sl.WR||0,TE:sl.TE||0,FLEX:sl.FLEX||0,SF:sl.SFLEX||0,K:sl.K||0,DST:sl.DST||0},slots=[];
+  SLOT_ORDER.forEach(lb=>{const got=r.filter(x=>x.label===lb);for(let i=0;i<Math.max(want[lb]||0,got.length);i++){const x=got[i];slots.push(x?{label:lb,el:x.el,p:x.id&&byId[x.id]||null}:{label:lb,p:null})}});
+  return {slots,bench:[],total:0,real:true}}
 /* flex slots narrower than RB/WR/TE: Sleeper REC_FLEX and WRRB_FLEX, ESPN 3 (RB/WR) and 5 (WR/TE) */
 var SLOT_EL={REC_FLEX:['WR','TE'],WRRB_FLEX:['RB','WR'],e3:['RB','WR'],e5:['WR','TE']};
 const sleeperDst=pid=>/^[A-Z]{2,3}$/.test(pid)?'dst-'+(pid==='LA'?'lar':pid.toLowerCase()):null;
@@ -1660,6 +1663,9 @@ function schedule(){REG_WEEKS=(S.real&&S.real.regWeeks)||14;const ids=S.teams.ma
   SCHED={key,weeks};return weeks}
 function oppOf(tid,w){const pr=(schedule()[w]||[]).find(p=>p.includes(tid));return pr?(pr[0]===tid?pr[1]:pr[0]):null}
 function pickVal(w){return id=>{const p=byId[id];if(!availIn(id,w))return 0;if(w===WEEK&&G[id]&&G[id].live)return G[id].projNext;const o=OPP[p.t]&&OPP[p.t][w];return V.pts[id]*(o?matchF(o.opp,p.pos):1)*(w===WEEK?weekMult(id)*(p.pos==='DST'?1:vegasF(p.t)):1)}}
+/* One week's lineup score. Pass tid (this week only) to use the lineup that owner has actually set in the league: the live matchup
+   card, the full matchup view, the position-by-position table and the briefing. Empty slots score 0 and bench players never count.
+   Without tid it's the best lineup by projection: the Season Sim (playoff odds, standings sim, trade ratings, playoff tiles) uses only that. */
 function weekLine(players,w,tid){const f=pickVal(w),lu=(w===WEEK&&tid&&realLineup(tid))||weekLineup(players,w,f);let m=0,v=0;lu.slots.forEach(s=>{if(!s.p)return;const x=f(s.p.id),l=w===WEEK&&liveOf(s.p.id),rf=l?(l.state==='post'?0:l.rem):1;m+=x;v+=(CV[s.p.pos]*x*rf)**2});return {m,sd:Math.sqrt(v)||1,lu}}
 function recordsThru(n){const d={};S.teams.forEach(T=>d[T.id]={w:0,l:0,t:0,pf:0});const sched=schedule();
   if(S.real&&S.real.scores){for(let w=1;w<=n;w++){const sc=S.real.scores[w]||{};(sched[w]||[]).forEach(([a,b])=>{if(!a||!b||sc[a]==null||sc[b]==null)return;d[a].pf+=sc[a];d[b].pf+=sc[b];if(sc[a]>sc[b]){d[a].w++;d[b].l++}else if(sc[b]>sc[a]){d[b].w++;d[a].l++}else{d[a].t++;d[b].t++}})}return d}
@@ -1681,7 +1687,7 @@ function simulate(over,keepNow){
   if(S.teams.length<2)return null;if(SIM_CACHE.v!==VER)SIM_CACHE={v:VER};
   const key=over?Object.keys(over).sort().map(k=>k+':'+over[k].join(',')).join(';')+(keepNow?'|now':''):'base';if(SIM_CACHE[key])return SIM_CACHE[key];
   const ids=S.teams.map(T=>T.id),pl=t=>(over&&over[t])||teamById(t).players,rec=records(),sched=schedule(),M={};
-  const P0=realPlayed();ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED)+1;w<=17;w++)M[t][w]=keepNow&&w===WEEK?weekLine(teamById(t).players,w,t):weekLine(pl(t),w,over&&over[t]?null:t)});
+  const P0=realPlayed();ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED)+1;w<=17;w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,null)});
   const r=mulberry32(90210);let spare=null;
   const z=()=>{if(spare!==null){const x=spare;spare=null;return x}let u=0;while(u===0)u=r();const v=r(),m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)};
   const PT=(S.real&&S.real.playoffTeams)||(ids.length>=10?6:ids.length>=6?4:2),P=Math.min(PT,ids.length),BP=P>=6?6:P>=4?4:2,out={P,P0,samples:[]};ids.forEach(t=>out[t]={wins:0,playoff:0,bye:0,title:0,seed:ids.map(()=>0),need:[]});
@@ -1768,7 +1774,7 @@ function renderSeason(){
         <span class="r2-odds ${cls}">${bar(x.playoff)}<b>${pct(x.playoff)}</b></span>${P===6?`<span class="r2-c r2-bye">${pct(x.bye)}</span>`:''}<span class="r2-c">${pct(x.title)}</span><span class="r2-c r2-pw">${Math.round(x.wins)}-${REG_WEEKS-Math.round(x.wins)}</span></div>`}).join('')}</div>
     ${howLink('sim')}`;
   renderNeed(sim,rec);
-  let road='';for(let w=WEEK;w<=REG_WEEKS;w++){const oid=oppOf(me,w);if(!oid)continue;const A=weekLine(myTeam().players,w,me),Bm=weekLine(teamById(oid).players,w,oid),p=lineP(A,Bm,w);
+  let road='';for(let w=WEEK;w<=REG_WEEKS;w++){const oid=oppOf(me,w);if(!oid)continue;const A=weekLine(myTeam().players,w,null),Bm=weekLine(teamById(oid).players,w,null),p=lineP(A,Bm,w);
     road+=`<div class="road-row"><span class="slot">Wk ${w}</span><span class="owner"><i style="background:${teamColor(oid)}"></i>${esc(teamById(oid).name)}</span><span class="note">${recTxt(oid)}</span><div class="road-bar"><i class="${p>=.6?'good':p<.4?'bad':''}" style="width:${p*100}%"></i></div><span class="wp ${p>=.6?'good':p<.4?'bad':''}">${wpPct(p)}</span></div>`}
   $('road').innerHTML=road||'<p class="empty">Regular season is over.</p>';
   /* tiebreaker watch: points for among teams around the playoff line */

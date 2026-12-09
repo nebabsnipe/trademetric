@@ -88,3 +88,10 @@ Pro through Stripe: monthly or yearly, 7-day free trial with a card up front, on
 
 ## Finished week stays up for an hour (added 2026-12-01)
 When the last game of the week ends (normally Monday night), the site keeps showing that week (your matchup and the final scores) for one hour, then moves on to the next week. Before this it moved on the moment the last game went final. `/api/live` sends the time the week ended (`doneAt`): the first server to see every game final saves it in the shared store so all devices agree; without the store it is worked out from the last kickoff. The hold itself is in `checkRollover()` in `js/app.js`.
+
+## Live matchup uses the real set lineups; Season Sim uses best lineups (added 2026-12-09)
+- **Live matchup card, full matchup view, position-by-position table (and the briefing line):** exactly the starters each owner has set in the league right now, synced from Sleeper/ESPN. Empty slots score 0, benched players never count, even if they're scoring more. Score = actual points for players whose games have started or finished plus projections for set starters still to play; the win % comes from those lineups. Changes show up on the next league sync.
+- **Season Sim (playoff/title odds, standings sim, road ahead, trade ratings, playoff % tiles):** always the best lineup by projection, this week included, so moving players in and out of your lineup doesn't move the odds.
+- Lineup alerts are unchanged: they still flag an empty slot or a bench player projected 5+ points more, and the card doesn't fix it for you.
+- ESPN leaves an empty starting slot out of its lineup data; `realLineup()` now puts it back as "Empty" so the rows line up with the opponent's.
+- Code: `weekLine(players, w, tid)` in `js/app.js` uses the set lineup only when given a team id; `simulate()` and the Season Sim road never pass one.
