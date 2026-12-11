@@ -1980,7 +1980,7 @@ function openCard(id){if(openId!==id)delete SORTS['log-table'];openId=id;const p
   const nx=g.next;
   $('modal').setAttribute('aria-label','Player card');$('modal').innerHTML=`<div class="mhead" style="${tcVars(p.t)}"><button class="mclose" id="mclose" aria-label="Close">×</button>${av(p,'lg')}<div style="position:relative;z-index:1;min-width:0"><h2>${esc(p.n)}</h2><div class="msub"><span>${p.pos} · ${p.t}</span><span>Bye Wk ${BYE[p.t]||'—'}</span>${stOf(id)?`<span class="tag" style="background:rgba(0,0,0,.4);color:#fff">${ST_LABEL[stOf(id)]}</span>`:''}${tagFull(id)}${OWN[id]!==S.me?followBtn(id):''}</div></div></div>
    <div class="mbody">
-    <div class="mstats"><div><b>#${V.rank[id]}</b><span>Overall</span></div><div><b>${p.pos}${V.posRank[id]}</b><span>Position</span></div><div><b>${(x=>x.k==='bye'?'—':f1(x.v))(nextWk(id))}</b><span>${wkLab(nextWk(id))}</span></div><div><b>${f1(g.season)}</b><span>Avg pts</span></div><div><b>${f1(g.last3)}</b><span>Last 3</span></div></div>${sparkHtml(g)}
+    <div class="mstats"><div><b>#${V.rank[id]}</b><span>Overall</span></div><div><b>${p.pos}${V.posRank[id]}</b><span>Position</span></div><div><b>${(x=>x.k==='bye'?'—':f1(x.v))(nextWk(id))}</b><span>${wkLab(nextWk(id))}</span></div><div><b>${f1(g.season)}</b><span>Avg pts</span></div><div><b>${f1(g.last3)}</b><span>Last 3</span></div></div>
     ${muBanner(p,g)}
     ${outlookHtml(p,g)}
     ${g.buy?`<div class="callout buy"><b>Why buy him</b><ul class="reasons">${g.buy.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
@@ -2922,14 +2922,6 @@ function pracHtml(id){const L=PRAC[id];if(!L||!L.length)return '';
   return `<div class="prac"><span class="lab2">Practice reports</span>${L.slice().reverse().map(([w,c,inj,gs])=>`<div class="prac-row"><span class="prac-wk">Wk ${w}</span><span class="pchip ${(c||'na').toLowerCase()}">${PRAC_TXT[c]||'No report'}</span><span class="prac-inj">${esc(inj&&!/not injury related/i.test(inj)?inj:inj?'Rest day':'')}</span>${gs?`<span class="prac-gs ${gs==='Out'?'bad':gs==='Questionable'?'warn':''}">${esc(gs)}</span>`:''}</div>`).join('')}</div>`}
 /* shimmer placeholder rows while something loads; thumb=true adds an image block on the left */
 function skel(n,thumb){return `<div class="sk-list" role="status" aria-label="Loading">${Array.from({length:n||3},(_,i)=>`<div class="sk-row">${thumb?'<i class="sk-bar t"></i>':''}<span><i class="sk-bar ${i%2?'w2':'w3'}"></i><i class="sk-bar w2"></i></span></div>`).join('')}</div>`}
-/* weekly points as a small line chart: dashed line = season average, filled dot = latest game */
-function sparkHtml(g){const pts=g.pts.map((v,i)=>({v,w:g.log[i]&&g.log[i].w})).filter(x=>x.v!==null&&x.v!==undefined);if(pts.length<2)return '';
-  const W=240,H=44,pad=4,mx=Math.max(...pts.map(x=>x.v),1),lo0=Math.min(...pts.map(x=>x.v)),mn=Math.max(0,lo0-(mx-lo0)*.25),X=i=>pad+i*(W-2*pad)/(pts.length-1),Y=v=>H-pad-(v-mn)/(mx-mn||1)*(H-2*pad);
-  const line=pts.map((x,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}`).join(''),av=avg(pts.map(x=>x.v)),hi=pts.reduce((a,b)=>b.v>a.v?b:a),lo=pts.reduce((a,b)=>b.v<a.v?b:a);
-  return `<div class="wkspark"><span class="wkspark-lab">Weekly<br>points</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Weekly points: ${pts.map(x=>`Week ${x.w} ${f1(x.v)}`).join(', ')}">
-    <path class="sp-area" d="${line}L${X(pts.length-1).toFixed(1)} ${H}L${X(0).toFixed(1)} ${H}Z"/><line class="sp-avg" x1="0" x2="${W}" y1="${Y(av).toFixed(1)}" y2="${Y(av).toFixed(1)}"/><path class="sp-line" d="${line}"/>
-    ${pts.map((x,i)=>`<path class="sp-pt${i===pts.length-1?' last':''}" d="M${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}h0"><title>Week ${x.w}: ${f1(x.v)} pts</title></path>`).join('')}</svg>
-    <span class="wkspark-rng">High <b>${f1(hi.v)}</b> · Wk ${hi.w}<br>Low <b>${f1(lo.v)}</b> · Wk ${lo.w}</span></div>`}
 function newsHtml(id){const n=NEWS[id];if(n&&n.locked)return `<p class="note upg-inline">The latest news on him is part of Pro. <a href="#upgrade-news">See Pro</a></p>`;
   if(!n||n.loading)return skel(3);
   if(n.error)return `<p class="note">News couldn't load right now. <button class="linkish" data-news-retry="${id}">Try again</button></p>`;
