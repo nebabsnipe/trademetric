@@ -175,7 +175,7 @@ Clean and professional: roomy rows, position color chips (QB purple, RB green, W
 ---
 
 ## Open Questions
-- **Site footer names data sources** and shows on the public offseason pages; the How it works page names market sources too. Decide whether those credits are required by the sources' terms or should be removed.
+- **Source names on the site: decided 2026-12-23.** Only credits a source's terms require, on `/credits` and next to market values. See "Data sources and credits" in `docs/feature-notes.md`. The offseason pages use market values too, so they need the same credit when this branch is merged, and their copy of Help needs the same rewrite.
 - **Market data source**: which source(s) for offseason consensus + ADP? Terms of service check needed.
 - **Exact price** within the $6–8/mo, ~$50/yr range.
 - **When the beta ends** (flip `TMO_BETA_PRO` off in `js/offseason.js` and `BETA_PRO` in `api/take.js`).

@@ -1246,7 +1246,6 @@ body.signed-out .alerts-wrap{display:none}
 .fx-list li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;font-size:13px}
 .fx-list em{font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap}
 .fx-v{font-family:var(--f-mono);font-weight:600;font-size:12px;text-align:right}.fx-v.up{color:var(--good)}.fx-v.down{color:var(--bad)}
-.plat-line{margin:12px 0 0;font-size:13.5px;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}.plat-line .lab2{flex-basis:100%;margin-bottom:2px}.plat-line b{font-family:var(--f-mono);font-weight:600}.plat-line em{flex-basis:100%;font-style:normal;font-size:11.5px;color:var(--muted)}
 @media (max-width:560px){.fx-list li{grid-template-columns:50px minmax(0,1fr)}.fx-list em{grid-column:2}}
 /* quiet help links */
 .how{font-size:12px;color:var(--muted);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
@@ -1260,6 +1259,10 @@ body.signed-out .alerts-wrap{display:none}
 .faq-i summary::after{content:"+";color:var(--muted);font-weight:600}.faq-i[open] summary::after{content:"−"}
 .faq-b{padding:0 16px 14px;color:var(--ink);font-size:14px;line-height:1.55;max-width:70ch}.faq-b p{margin:0 0 10px}.faq-b ul{margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .foot-help{color:inherit;font-weight:600}
+/* market value credit: required next to the numbers, so it has to stay readable */
+.mk-credit{margin:0 0 12px}#v-trade>.mk-credit{margin:-14px 0 -10px}
+@media(max-width:760px){#v-trade>.mk-credit{margin:-4px 0 0}}
+.faq-b a{color:var(--accent);font-weight:600}.mk-credit a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .hero p .how{margin-left:4px}
 
 /* realistic-trade layer: Realism Score gauge, lineup before/after, both-sides breakdown */
