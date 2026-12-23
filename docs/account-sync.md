@@ -49,5 +49,5 @@ Lesson: nearly everything has been tested in the owner's browser, on his account
 - Fresh-user run-through, not started: a test account, import a Sleeper league (friend's ideally) and the ESPN league, every tab at desktop and phone width.
 - Three trade cards differed between the two browsers (which story about the trade was attached). Should converge within 30 minutes; worth a re-check.
 - The Injuries tap failure was never reproduced on the live site with phone emulation. Needs a check on a real phone.
-- The Vercel preview environment has no `SUPABASE_SECRET_KEY` or `ANTHROPIC_API_KEY`, so previews show raw headlines and no shared store.
+- The Vercel preview environment had no `SUPABASE_SECRET_KEY` or AI key then, so previews showed raw headlines and no shared store.
 - Optional: a scheduled job that opens `/api/live` every 30 minutes so status history keeps building when nobody has the site open. Not added.

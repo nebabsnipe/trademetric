@@ -52,8 +52,7 @@ Then open http://localhost:3000. (Needs Node 18+.) The AI features only work on 
 ## Put it online (Vercel)
 
 1. Go to vercel.com, sign in with GitHub, click **Add New → Project**, and pick this repository. Leave every setting at its default and click **Deploy**.
-2. For the AI features: in the Vercel project, open **Settings → Environment Variables** and add `ANTHROPIC_API_KEY` with a key from console.anthropic.com. Redeploy.
-   Set a monthly spend limit in the Anthropic console, since anyone visiting the site can use the AI.
+2. The AI features need no key. They use the free monthly AI credit of the Vercel account (`api/_ai.js`) and stop when it is used up. Nothing is billed unless someone buys credit in Vercel.
 3. Optional: **Settings → Domains** to add your own domain.
 
 Every change pushed to the `main` branch goes live automatically in about a minute.

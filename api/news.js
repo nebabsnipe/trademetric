@@ -10,9 +10,8 @@ import { seal, openSeal, factsFor, normName } from './_story.js';
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
 import { aiViewer, aiSpend } from './_ai_guard.js';
+import { aiOn, askAI } from './_ai.js';
 
-const API_KEY = process.env.ANTHROPIC_API_KEY || process.env.APIKEY1;
-const MODEL = process.env.NEWS_MODEL || 'claude-haiku-5-5';
 const UA = 'Mozilla/5.0 (compatible; TradeMetric/1.0; +https://www.trademetric.app)';
 const ESPN_TEAM = { ARI: 22, ATL: 1, BAL: 33, BUF: 2, CAR: 29, CHI: 3, CIN: 4, CLE: 5, DAL: 6, DEN: 7, DET: 8, GB: 9, HOU: 34, IND: 11, JAX: 30, KC: 12, LV: 13, LAC: 24, LAR: 14, MIA: 15, MIN: 16, NE: 17, NO: 18, NYG: 19, NYJ: 20, PHI: 21, PIT: 23, SF: 25, SEA: 26, TB: 27, TEN: 10, WAS: 28 };
 
@@ -154,8 +153,8 @@ function parseJSON(text) {
 }
 
 let LAST_ERR = null;
-async function summarize(name, team, pos, items) {
-  if (!API_KEY || !items.length) return null;
+async function summarize(req, name, team, pos, items) {
+  if (!aiOn(req) || !items.length) return null;
   const list = items.map((x, i) => `[${i}] ${x.outlet}, ${x.at ? x.at.slice(0, 10) : 'date unknown'}${x.pay ? ' · SUBSCRIBER-ONLY' : ''}\nHeadline: ${x.title}${x.alts.length ? '\nOther outlets\' headlines for the same story: ' + x.alts.join(' | ') : ''}\nText: ${(x.desc || '(headline only)').slice(0, 1200)}`).join('\n\n');
   const prompt = `You write the news section of a fantasy football app. Player: ${name} (${pos}, ${team}).
 
@@ -168,17 +167,9 @@ For each story below, write:
 Reply with only a JSON array like [{"i":0,"title":"...","summary":"...","relevant":true}].
 
 ${list}`;
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal: ctl.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 2000, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: prompt }] }),
-    });
-    if (!r.ok) { LAST_ERR = 'HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200); return null; }
-    const j = await r.json(); const text = (j.content || []).map(c => c.text || '').join('');
-    const arr = parseJSON(text); if (!Array.isArray(arr)) LAST_ERR = 'unparsed: ' + text.slice(0, 150) + ' | stop=' + j.stop_reason + ' types=' + (j.content || []).map(c => c.type).join(',') + ' model=' + j.model; return Array.isArray(arr) ? arr : null;
-  } catch (e) { LAST_ERR = String(e && e.message || e).slice(0, 150); return null; } finally { clearTimeout(t); }
+  const r = await askAI(req, prompt, { max: 2000, ms: 20000 }), arr = r.text ? parseJSON(r.text) : null;
+  if (!Array.isArray(arr)) LAST_ERR = r.error || 'unparsed: ' + r.text.slice(0, 150);
+  return Array.isArray(arr) ? arr : null;
 }
 
 /* What a story is about, for the News tab feed: an injury (status, practice, return) or the player's role
@@ -306,9 +297,9 @@ function kindOf(x) {
 }
 
 /* Recaps for the News tab: the story's biggest takeaway as the title, plus a few key points, so the card is worth
-   reading without clicking through. One Claude call per batch of up to 12 stories, cached per story URL. */
+   reading without clicking through. One AI call per batch of up to 12 stories, cached per story URL. */
 const RECAPS = new Map();
-async function recapBatch(list) {
+async function recapBatch(req, list) {
   const body = list.map((x, i) => `[${i}] Player: ${x.n} (${x.pos || '?'}, ${x.t || '?'})${x.f === 'trade' ? ' · TRADE' + (x.from && x.to ? ` (${x.from} to ${x.to})` : '') : ''}${x.pay ? ' · SUBSCRIBER-ONLY' : ''}${x.ctx ? `\nWhat we know about him (recent games newest first, then his situation): ${x.ctx}` : ''}\nHeadline: ${x.title}\nText: ${x.desc || '(headline only)'}`).join('\n\n');
   const prompt = `You write the news feed of a fantasy football app. For each story below, write a recap so a fantasy manager gets the news at face value without opening the article.
 
@@ -328,17 +319,9 @@ A story marked SUBSCRIBER-ONLY can't be opened by the reader (it's behind a payw
 Use only facts in the headline and text. Reply with only a JSON array like [{"i":0,"title":"...","kind":"...","fluff":false,"points":["...","..."]}].
 
 ${body}`;
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal: ctl.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 2500, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: prompt }] }),
-    });
-    if (!r.ok) { LAST_ERR = 'HTTP ' + r.status; return null; }
-    const j = await r.json(); const arr = parseJSON((j.content || []).map(c => c.text || '').join(''));
-    return Array.isArray(arr) ? arr : null;
-  } catch (e) { LAST_ERR = String(e && e.message || e).slice(0, 150); return null; } finally { clearTimeout(t); }
+  const r = await askAI(req, prompt, { max: 3500, ms: 25000 }), arr = r.text ? parseJSON(r.text) : null;
+  if (!Array.isArray(arr)) LAST_ERR = r.error || 'unparsed: ' + r.text.slice(0, 150);
+  return Array.isArray(arr) ? arr : null;
 }
 /* a simple brake on summary requests: 40 an hour per visitor on each server. Past it, saved summaries still load */
 const RC_HITS = new Map();
@@ -356,7 +339,7 @@ const rk = x => (x.pay ? 'v7p|' : 'v7|') + x.u + '|' + normName(x.n);   /* one p
 const RC_EMPTY = /\b(headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
 const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
 const RC_KIND = { move: 'move', discipline: 'disc', disc: 'disc', game: 'game', team: 'team', news: 'news', trade: 'trade', injury: 'inj', inj: 'inj', role: 'role' };
-async function recapAll(items) {
+async function recapAll(req, items) {
   const out = {}, todo = [], at = x => x.k || x.u;   /* k: the page's own name for the story and player, sent back as is */
   items.forEach(x => { const c = RECAPS.get(rk(x)); if (c && Date.now() - c.at < 7 * 864e5 && !rcBad(c.v)) out[at(x)] = c.v; else todo.push(x); });
   /* a story someone else already had recapped: read it from the shared store instead of paying to write it again */
@@ -366,11 +349,11 @@ async function recapAll(items) {
   }
   /* only stories this server found and sealed are ever summarised (x.ok, set by the caller) */
   const write = todo.filter(x => x.ok);
-  if (write.length && API_KEY) {
+  if (write.length && aiOn(req)) {
     const made = {};
     const chunks = []; for (let i = 0; i < write.length; i += 12) chunks.push(write.slice(i, i + 12));
     await Promise.all(chunks.map(async ch => {
-      const arr = await recapBatch(ch); if (!arr) return;
+      const arr = await recapBatch(req, ch); if (!arr) return;
       arr.forEach(a => { const x = a && ch[a.i]; if (!x || !a.title) return;
         const v = { t: cleanLine(a.title, 110), pts: (Array.isArray(a.points) ? a.points : []).map(p => cleanLine(p, 140)).filter(p => p && !RC_EMPTY.test(p)).slice(0, 3) };
         const k = RC_KIND[String(a.kind || '').toLowerCase().trim()]; if (k) v.k = k; if (a.fluff === true) v.fluff = 1;
@@ -394,7 +377,7 @@ async function handler(req, res) {
      seal it came with (api/_story.js). A story without a good seal still gets a summary that is already saved. The
      player's facts come from our own data, and a trade's teams only from a confirmed move. */
   if (req.method === 'POST' && q.recap) {
-    if (!API_KEY && !sharedOn()) return res.status(200).json({ ai: false, items: {} });
+    if (!aiOn(req) && !sharedOn()) return res.status(200).json({ ai: false, items: {} });
     const raw = (req.body && Array.isArray(req.body.items)) ? req.body.items : [];
     const slow = recapLimited((String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim());
     const items = await Promise.all(raw.slice(0, 30).filter(x => x && typeof x.u === 'string' && /^https?:/.test(x.u) && typeof x.title === 'string' && x.title).map(async x => {
@@ -408,7 +391,7 @@ async function handler(req, res) {
       const trade = !!f.move && tradeSays(x.title, desc, f.n, f.move.at) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
       return { ...it, ok: true, n: f.n, pos: f.pos, t: f.t, ctx: f.ctx, f: trade ? 'trade' : '', from: trade ? f.move.from : '', to: trade ? f.move.to : '' };
     }));
-    const v = await recapAll(items);
+    const v = await recapAll(req, items);
     return res.status(200).json({ ai: true, items: v, err: Object.keys(v).length < items.length ? LAST_ERR || undefined : undefined });
   }
   const name = String(q.name || '').slice(0, 60), team = String(q.team || '').toUpperCase().slice(0, 4), pos = String(q.pos || '').slice(0, 4);
@@ -506,7 +489,7 @@ async function handler(req, res) {
   if (!name) return res.status(400).json({ error: 'Missing name' });
   if (q.probe) {
     const { items, report } = await collect(name, team, true);
-    return res.status(200).json({ name, ai: !!API_KEY, model: MODEL, report, items: items.map(i => ({ src: i.src, outlet: i.outlet, title: i.title, desc: (i.desc || '').slice(0, 160), at: i.at, also: i.also })) });
+    return res.status(200).json({ name, ai: aiOn(req), report, items: items.map(i => ({ src: i.src, outlet: i.outlet, title: i.title, desc: (i.desc || '').slice(0, 160), at: i.at, also: i.also })) });
   }
   /* one player's card. Signed-in accounts only, because the write-up costs money, and only for players in our own data: a
      made-up name gets plain headlines and never reaches the AI. The answer goes to a signed-in person, so it is never
@@ -518,8 +501,8 @@ async function handler(req, res) {
   const c = cache.get(key);
   if (c && Date.now() - c.at < 30 * 60e3) return res.status(200).json(c.v);
   const { items } = await collect(P.n, P.t, false);
-  const write = !!f && !!API_KEY && items.length > 0 && !(await aiSpend('news', who.id));
-  const ai = write ? await summarize(P.n, P.t, P.pos, items) : null;
+  const write = !!f && aiOn(req) && items.length > 0 && !(await aiSpend('news', who.id));
+  const ai = write ? await summarize(req, P.n, P.t, P.pos, items) : null;
   let out = items.map((x, i) => {
     const a = ai && ai.find(z => z && z.i === i);
     return { title: (a && a.title) || x.title, summary: (a && a.summary) || clip(x.desc, 260), headline: x.title, outlet: x.outlet, also: x.also.slice(0, 3), url: x.pay ? null : x.url, pay: !!x.pay, at: x.at, relevant: a ? a.relevant !== false : true, ai: !!a };
@@ -527,7 +510,7 @@ async function handler(req, res) {
   const v = { name: P.n, updated: new Date().toISOString(), ai: !!ai, items: out.slice(0, 4) };
   if (write && !ai) v.aiError = LAST_ERR;
   /* a failed write-up is tried again after 5 minutes. One skipped because this account hit its limit isn't kept at all */
-  if (f && (write || !API_KEY || !items.length)) cache.set(key, { at: Date.now() - (write && !ai ? 25 * 60e3 : 0), v });
+  if (f && (write || !aiOn(req) || !items.length)) cache.set(key, { at: Date.now() - (write && !ai ? 25 * 60e3 : 0), v });
   return res.status(200).json(v);
 }
 

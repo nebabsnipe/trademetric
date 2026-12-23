@@ -6,7 +6,7 @@
 //      they add up across servers. If the store is down the AI pauses rather than spend uncounted. Where there is no
 //      store at all (previews) each server keeps its own count.
 //
-// The last safety net is outside the code: the monthly spend limit on the AI account.
+// The last safety net is outside the code: the AI runs on free monthly credit, which can't be overspent (api/_ai.js).
 // Files in /api that start with "_" are helpers, not endpoints.
 import { viewerOf } from './_plan.js';
 import { hash, kvGet, kvPut, sharedOn } from './_shared.js';

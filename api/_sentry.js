@@ -30,7 +30,7 @@ const FEEDS = [
   [/(^|\.)espn\.com$/, 'espn'],
   [/(^|\.)youtube\.com$|^www\.googleapis\.com$/, 'youtube'],
   [/(^|\.)fantasycalc\.com$/, 'market-values'],
-  [/^api\.anthropic\.com$/, 'ai'],
+  [/^ai-gateway\.vercel\.sh$/, 'ai'],
   [/\.supabase\.co$/, 'database'],
   [/^api\.resend\.com$/, 'email-service'],
   [/^api\.stripe\.com$/, 'stripe'],

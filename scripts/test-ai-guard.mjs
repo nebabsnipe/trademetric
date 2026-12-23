@@ -1,12 +1,12 @@
 /* Checks who can spend AI money, and how much (api/_ai_guard.js, api/ai.js, api/news.js?name=).
    Everything outside is faked: no real AI, sign-in, database or news site is called.  node scripts/test-ai-guard.mjs */
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-process.env.ANTHROPIC_API_KEY = 'test'; const NOSTORE = process.argv[2] === 'nostore'; if (NOSTORE) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = 'sb_' + 'secret_test'; process.env.SUPABASE_URL = 'https://supa.test'; delete process.env.TM_BETA_PRO; delete process.env.VERCEL;
+process.env.AI_GATEWAY_API_KEY = 'test'; const NOSTORE = process.argv[2] === 'nostore'; if (NOSTORE) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = 'sb_' + 'secret_test'; process.env.SUPABASE_URL = 'https://supa.test'; delete process.env.TM_BETA_PRO; delete process.env.VERCEL;
 const D = JSON.parse(fs.readFileSync(new URL('../data/nfl.json', import.meta.url))), [, STAR, POS, TEAM] = D.players[0], [, STAR2, , TEAM2] = D.players[1];
-let ai = 0, sent = null, kv = {}, tick = 0, store = true, authDown = false, race = 0;
+let say = [], ai = 0, sent = null, kv = {}, tick = 0, store = true, authDown = false, race = 0;
 const rss = n => `<?xml version="1.0"?><rss><channel><item><title>${n} limited in practice with ankle injury</title><link>https://example.com/s</link><description>${n} was limited on Friday with an ankle injury, the team said.</description><pubDate>${new Date(Date.now() - 36e5).toUTCString()}</pubDate></item></channel></rss>`;
 globalThis.fetch = async (url, o = {}) => { url = String(url); const R = (b, s = 200) => new Response(typeof b === 'string' ? b : JSON.stringify(b), { status: s }), H = o.headers || {};
-  if (url.includes('api.anthropic.com')) { ai++; sent = JSON.parse(o.body); return R({ content: [{ type: 'text', text: url && /news section/.test(JSON.stringify(sent.messages)) ? '[{"i":0,"title":"Written up","summary":"By the AI.","relevant":true}]' : '{"headline":"Start him"}' }] }); }
+  if (url.includes('ai-gateway.vercel.sh')) { ai++; if (say.length) return R({ error: { message: 'no' } }, say.shift()); sent = JSON.parse(o.body); return R({ content: [{ type: 'text', text: url && /news section/.test(JSON.stringify(sent.messages)) ? '[{"i":0,"title":"Written up","summary":"By the AI.","relevant":true}]' : '{"headline":"Start him"}' }] }); }
   if (url.startsWith('https://supa.test/auth/')) { if (authDown) return R('', 503); const m = /^Bearer good-(\w+)$/.exec(H.authorization || ''); return m ? R({ id: 'user-' + m[1] }) : R({ msg: 'bad' }, 401); }
   if (url.includes('/rest/v1/profiles')) return R([{ plan: 'free' }]);
   if (url.includes('/rest/v1/beta_users')) return R([]);
@@ -52,6 +52,10 @@ kv['ai_use:ask'].value = { day: '2999-01-01', total: 5, by: {} }; r = await ask(
 store = false; r = await ask('good-gus'); ok('shared store down: the AI pauses, nothing is spent uncounted', r.st === 429 && r.out.code === 'rate_limited' && !r.ai, r);
 r = await card(STAR2, TEAM2, 'good-gus'); ok('  and player news falls back to plain headlines', r.st === 200 && !r.ai && r.out.items.length === 1, r); store = true;
 
+say = [402]; r = await ask('good-pay'); ok('free credit used up: says so, no second try', r.st === 429 && r.out.code === 'used_up' && r.ai === 1, r);
+say = [429]; r = await ask('good-busy'); ok('AI briefly busy: tried once more, then answered', r.st === 200 && r.ai === 2, r);
+say = [429, 429]; r = await ask('good-busy2'); ok('  still busy: says so, and stops there', r.st === 429 && r.out.code === 'rate_limited' && r.ai === 2, r); say = [];
+{ const k = process.env.AI_GATEWAY_API_KEY; delete process.env.AI_GATEWAY_API_KEY; r = await ask('good-off'); ok('no pass to the AI (on a computer): says it is off, nothing sent', r.st === 503 && !r.ai, r); process.env.AI_GATEWAY_API_KEY = k; }
 r = await card(STAR, TEAM); ok('player news, signed out: refused, nothing spent', r.st === 401 && !r.ai, r);
 r = await card(STAR, TEAM, 'good-hal'); ok('player news, signed in: written up', r.st === 200 && r.ai === 1 && r.out.items[0].title === 'Written up', r);
 ok('  and never kept in a cache on the way', r.hd['cache-control'] === 'no-store', r.hd);

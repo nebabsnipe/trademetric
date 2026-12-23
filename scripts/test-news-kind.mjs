@@ -3,7 +3,7 @@
    2. each sample story gets the label it should (from the keywords alone, for the player the story is matched to)
    3. the recap step passes the AI's kind through (the AI is faked here, so this costs nothing) */
 import { readFileSync } from 'node:fs';
-process.env.ANTHROPIC_API_KEY = 'test';   /* the AI is faked below; this only switches the recap step on */
+process.env.AI_GATEWAY_API_KEY = 'test';   /* the AI is faked below; this only switches the recap step on */
 const cut = f => { const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); return s.slice(s.indexOf('/* LGKIND-START'), s.indexOf('/* LGKIND-END */')); };
 const srv = cut('api/news.js'), cli = cut('js/news.js');
 let bad = 0;
@@ -74,7 +74,7 @@ for (const [n, want, title, desc] of C) { const got = celebOnly(srvKind(title, d
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${(got ? 'left out' : 'kept').padEnd(9)} ${n}: "${title}"`); }
 /* the AI's kind comes back on the recap as "k" */
 globalThis.fetch = async (u, o) => {
-  if (!String(u).includes('api.anthropic.com')) return { ok: false, status: 500, json: async () => null, text: async () => '' };
+  if (!String(u).includes('ai-gateway.vercel.sh')) return { ok: false, status: 500, json: async () => null, text: async () => '' };
   const prompt = JSON.parse(o.body).messages[0].content;
   if (!prompt.includes('"kind"')) throw new Error('prompt does not ask for a kind');
   return { ok: true, json: async () => ({ content: [{ type: 'text', text: '[{"i":0,"title":"Metcalf ejected Sunday","kind":"discipline","points":["League will review"]},{"i":1,"title":"Reid released by the Saints","kind":"move","points":[]},{"i":2,"title":"Shough confident","kind":"banana","fluff":true,"points":[]}]' }] }) };

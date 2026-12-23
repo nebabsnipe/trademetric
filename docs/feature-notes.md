@@ -115,7 +115,7 @@ When the last game of the week ends (normally Monday night), the site keeps show
 - **Limits:** 20 AI requests an hour and 40 a day per account, 300 a day for the whole site. A player's news is far cheaper: 120 an hour and 150 a day per account, 1,500 a day for the site. The daily counts are one row each in `shared_kv` (`ai_use:ask`, `ai_use:news`), overwritten every day, with a scrambled account id. No new table. Past the limit, player news still shows plain headlines.
 - A made-up player name gets plain headlines and never reaches the AI. Requests are capped at 12,000 characters and one screenshot.
 - News summaries (`?recap=1`) were already limited to stories the server found.
-- **The last safety net is the monthly spend limit on the AI account**, set in its console under Spend limits.
+- **No key and no bill (since 2026-12-23):** the AI runs through Vercel's AI Gateway (`api/_ai.js`) on the free monthly credit of the Vercel account, with a model the free credit covers (Gemini). Vercel gives each running function its own short-lived pass, so there is nothing to paste or lose. When the credit is used up, summaries stop and people see plain headlines until next month. Don't buy credit without the owner's say: that turns the free credit off for good.
 - **When merging into `offseason-main`:** the player take there (`api/_take.js`) already asks for a sign-in, but it should count against the same daily limits (`aiSpend`).
 - Test: `node scripts/test-ai-guard.mjs`.
 

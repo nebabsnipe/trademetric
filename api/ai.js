@@ -1,12 +1,9 @@
-// Server function that reads a typed trade request and a roster screenshot.
-// Runs on Vercel. Your Anthropic API key lives in the ANTHROPIC_API_KEY
-// (or APIKEY1) environment variable, never in the browser.
+// Server function that reads a typed trade request and a roster screenshot. The AI itself is behind api/_ai.js.
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
+import { aiOn, askAI } from './_ai.js';
 import { aiViewer, aiSpend, AI_LIMIT_TXT } from './_ai_guard.js';
 
-const API_KEY = process.env.ANTHROPIC_API_KEY || process.env.APIKEY1;
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const MAX_PROMPT = 12000;          // characters. The longest real one (a trade request with a big roster) is about 5,000
 const MAX_IMAGE = 3e6;             // characters of base64, about 2 MB. The page shrinks a screenshot well below that before sending it
 
@@ -21,10 +18,10 @@ function parseJSON(text) {
 
 async function handler(req, res) {
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: !!API_KEY });
+    return res.status(200).json({ ok: aiOn(req) });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!API_KEY) return res.status(503).json({ code: 'not_configured', error: 'AI is not set up yet.' });
+  if (!aiOn(req)) return res.status(503).json({ code: 'not_configured', error: 'AI is not set up yet.' });
 
   const who = await aiViewer(req, res); if (!who) return;          // signed-in accounts only, during the beta too
 
@@ -44,30 +41,11 @@ async function handler(req, res) {
   const stop = await aiSpend('ask', who.id);
   if (stop) return res.status(429).json({ code: stop === 'you' || stop === 'site' ? 'daily_limit' : 'rate_limited', error: AI_LIMIT_TXT[stop] });
 
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 2500,
-        system: 'You are the analysis engine for TradeMetric, a fantasy football site. Reply with valid JSON only, no prose around it.',
-        messages: [{ role: 'user', content }],
-      }),
-    });
-    const j = await r.json();
-    if (!r.ok) return res.status(502).json({ code: 'upstream', error: j?.error?.message || 'AI service error' });
-    const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    const data = parseJSON(text);
-    if (data === undefined) return res.status(502).json({ code: 'invalid_json', error: 'AI reply was not JSON', text });
-    return res.status(200).json({ data });
-  } catch (e) {
-    return res.status(500).json({ code: 'error', error: 'AI request failed' });
-  }
+  const r = await askAI(req, content, { system: 'You are the analysis engine for TradeMetric, a fantasy football site. Reply with valid JSON only, no prose around it.', ms: 45000 });
+  if (!r.text) return res.status(r.status === 429 || r.status === 402 ? 429 : 502).json({ code: r.status === 402 ? 'used_up' : r.status === 429 ? 'rate_limited' : 'upstream', error: 'AI service error' });
+  const data = parseJSON(r.text);
+  if (data === undefined) return res.status(502).json({ code: 'invalid_json', error: 'AI reply was not JSON', text: r.text });
+  return res.status(200).json({ data });
 }
 
 export const config = { maxDuration: 60 };

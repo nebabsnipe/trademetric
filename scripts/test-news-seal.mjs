@@ -1,7 +1,7 @@
 /* Checks that news summaries can only be written from stories the server found itself (api/_story.js, api/news.js).
    Everything outside is faked: no real AI, database or news site is called.  node scripts/test-news-seal.mjs */
 import fs from 'node:fs';
-process.env.SUPABASE_SECRET_KEY = 'sb_secret_test'; process.env.ANTHROPIC_API_KEY = 'test'; delete process.env.VERCEL;
+process.env.SUPABASE_SECRET_KEY = 'sb_secret_test'; process.env.AI_GATEWAY_API_KEY = 'test'; delete process.env.VERCEL;
 const D = JSON.parse(fs.readFileSync(new URL('../data/nfl.json', import.meta.url))), [, STAR, POS, TEAM] = D.players[0], OTHER = D.players.find(p => p[3] !== TEAM && p[1].split(' ').pop() !== STAR.split(' ').pop())[1];
 /* two players who really changed teams. The first is moved to October, when trades are allowed; the second keeps a December date */
 const mvs = (D.moves || []).filter(m => D.players.some(p => p[0] === m[0] && p[3] === m[2])), mv = mvs[mvs.length - 1], late = mvs[mvs.length - 2], yr = String(D.asOf).slice(0, 4), MOVED = mv && D.players.find(p => p[0] === mv[0]), LATE = late && D.players.find(p => p[0] === late[0]);
@@ -10,7 +10,7 @@ let ai = [], saved = {};
 const rss = items => `<?xml version="1.0"?><rss><channel>${items.map(i => `<item><title>${i.t}</title><link>${i.u}</link><description>${i.d}</description><pubDate>${new Date(Date.now() - 36e5).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
 const STORY = { t: `${STAR} ruled out Sunday with ankle injury, placed on injured reserve`, u: 'https://example.com/real-story', d: `${STAR} was placed on injured reserve on Friday and will miss at least four games, the team said.` };
 globalThis.fetch = async (url, o = {}) => { url = String(url); const R = (b, s = 200) => new Response(typeof b === 'string' ? b : JSON.stringify(b), { status: s });
-  if (url.includes('api.anthropic.com')) { const p = JSON.parse(o.body).messages[0].content; ai.push(p); const n = (p.match(/^\[\d+\] Player:/gm) || []).length; return R({ content: [{ type: 'text', text: JSON.stringify(Array.from({ length: n }, (_, i) => ({ i, title: 'Summary ' + i, kind: 'injury', fluff: false, points: ['A fact'] }))) }] }); }
+  if (url.includes('ai-gateway.vercel.sh')) { const p = JSON.parse(o.body).messages[0].content; ai.push(p); const n = (p.match(/^\[\d+\] Player:/gm) || []).length; return R({ content: [{ type: 'text', text: JSON.stringify(Array.from({ length: n }, (_, i) => ({ i, title: 'Summary ' + i, kind: 'injury', fluff: false, points: ['A fact'] }))) }] }); }
   if (url.includes('/rest/v1/news_recaps')) { if (o.method === 'POST') { JSON.parse(o.body).forEach(r => { saved[r.id] ??= r; }); return R(''); } const ids = (url.match(/in\.\(([^)]*)\)/) || [])[1]; return R(String(ids || '').split(',').filter(i => saved[i]).map(i => ({ id: i, recap: saved[i].recap }))); }
   if (url.includes('/rest/v1/')) return R(o.method && o.method !== 'GET' ? '' : []);
   if (/espn\.com/.test(url)) return R({ articles: [], items: [], feed: [] });
