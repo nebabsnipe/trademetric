@@ -6,6 +6,7 @@
 // GET /api/news?probe=1&name=...   -> which sources answered and how many stories matched (no AI)
 
 import { sharedOn, recapsGet, recapsPut, archiveMerge } from './_shared.js';
+import { seal, openSeal, factsFor, normName } from './_story.js';
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
 
@@ -275,7 +276,7 @@ function kindOf(x) {
    reading without clicking through. One Claude call per batch of up to 12 stories, cached per story URL. */
 const RECAPS = new Map();
 async function recapBatch(list) {
-  const body = list.map((x, i) => `[${i}] Player: ${x.n} (${x.pos || '?'}, ${x.t || '?'}) · ${x.outlet || 'unknown outlet'}${x.f === 'trade' ? ' · TRADE' + (x.from && x.to ? ` (${x.from} to ${x.to})` : '') : ''}${x.pay ? ' · SUBSCRIBER-ONLY' : ''}${x.ctx ? `\nWhat we know about him (recent games newest first, then his situation): ${x.ctx}` : ''}\nHeadline: ${x.title}\nText: ${x.desc || '(headline only)'}`).join('\n\n');
+  const body = list.map((x, i) => `[${i}] Player: ${x.n} (${x.pos || '?'}, ${x.t || '?'})${x.f === 'trade' ? ' · TRADE' + (x.from && x.to ? ` (${x.from} to ${x.to})` : '') : ''}${x.pay ? ' · SUBSCRIBER-ONLY' : ''}${x.ctx ? `\nWhat we know about him (recent games newest first, then his situation): ${x.ctx}` : ''}\nHeadline: ${x.title}\nText: ${x.desc || '(headline only)'}`).join('\n\n');
   const prompt = `You write the news feed of a fantasy football app. For each story below, write a recap so a fantasy manager gets the news at face value without opening the article.
 
 - "title": the single biggest takeaway for the named player as a plain statement, under 85 characters. It must start with the player's name (full name, or last name if the full title would run long) and say what is happening to him, even when the original headline is about someone else, a team or a coach (for example "Achane ruled out Sunday with a high ankle sprain; Week 12 return possible" or "Jeanty out-snapped Mitchell 41-22 and got 9 of 11 red-zone touches" or "Pittman traded from the Colts to the Steelers for a 2027 3rd"). When a story is marked as a trade, the title says who he was traded from and to, and the points cover what was sent back and how his role changes. No clickbait, no questions, no outlet names.
@@ -306,9 +307,17 @@ ${body}`;
     return Array.isArray(arr) ? arr : null;
   } catch (e) { LAST_ERR = String(e && e.message || e).slice(0, 150); return null; } finally { clearTimeout(t); }
 }
+/* a simple brake on summary requests: 40 an hour per visitor on each server. Past it, saved summaries still load */
+const RC_HITS = new Map();
+function recapLimited(ip) {
+  const now = Date.now(), L = (RC_HITS.get(ip) || []).filter(t => now - t < 3600e3); L.push(now); RC_HITS.set(ip, L);
+  if (RC_HITS.size > 5000) RC_HITS.clear();
+  return L.length > 40;
+}
 const cleanLine = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
-/* v4: recaps also carry the story's kind (the card label), so everything written before is redone once */
-const rk = x => (x.pay ? 'v5p|' : 'v5|') + x.u;   /* v5: plus a fluff flag */
+/* v4: recaps also carry the story's kind (the card label), so everything written before is redone once. v5: plus a fluff
+   flag. v6: only written from stories the server found itself (api/_story.js), so nothing saved before that is used */
+const rk = x => (x.pay ? 'v6p|' : 'v6|') + x.u;
 /* old recaps that said "headline only / no details" instead of describing the story: written again */
 const RC_EMPTY = /\b(headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
 const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
@@ -321,9 +330,11 @@ async function recapAll(items) {
     const got = await recapsGet(todo.map(rk));
     for (let i = todo.length - 1; i >= 0; i--) { const v = got[rk(todo[i])]; if (!rcBad(v)) { RECAPS.set(rk(todo[i]), { at: Date.now(), v }); out[todo[i].u] = v; todo.splice(i, 1); } }
   }
-  if (todo.length && API_KEY) {
+  /* only stories this server found and sealed are ever summarised (x.ok, set by the caller) */
+  const write = todo.filter(x => x.ok);
+  if (write.length && API_KEY) {
     const made = {};
-    const chunks = []; for (let i = 0; i < todo.length; i += 12) chunks.push(todo.slice(i, i + 12));
+    const chunks = []; for (let i = 0; i < write.length; i += 12) chunks.push(write.slice(i, i + 12));
     await Promise.all(chunks.map(async ch => {
       const arr = await recapBatch(ch); if (!arr) return;
       arr.forEach(a => { const x = a && ch[a.i]; if (!x || !a.title) return;
@@ -344,16 +355,27 @@ export { lgKind, recapAll, celebOnly };
 
 async function handler(req, res) {
   const q = req.query || {};
-  /* recap mode for the News tab: POST {items:[{u,n,pos,t,title,desc,outlet}]} -> {items:{[url]:{t,pts}}} */
+  /* recap mode for the News tab: POST {items:[{u,n,t,title,desc,pay,sg}]} -> {items:{[url]:{t,pts}}}
+     Everyone sees the same summary, so it may only be written from a story this server handed out itself: sg is the
+     seal it came with (api/_story.js). A story without a good seal still gets a summary that is already saved. The
+     player's facts come from our own data, and a trade's teams only from a confirmed move. */
   if (req.method === 'POST' && q.recap) {
     if (!API_KEY && !sharedOn()) return res.status(200).json({ ai: false, items: {} });
     const raw = (req.body && Array.isArray(req.body.items)) ? req.body.items : [];
-    const items = raw.slice(0, 30).filter(x => x && typeof x.u === 'string' && /^https?:/.test(x.u) && x.title).map(x => ({
-      u: x.u.slice(0, 600), n: cleanLine(x.n, 60), pos: cleanLine(x.pos, 4), t: cleanLine(x.t, 4),
-      title: cleanLine(x.title, 220), desc: cleanLine(x.desc, 900), outlet: cleanLine(x.outlet, 60),
-      pay: !!x.pay, f: x.f === 'trade' ? 'trade' : '', from: cleanLine(x.from, 4), to: cleanLine(x.to, 4), ctx: cleanLine(x.ctx, 1000) }));
+    const slow = recapLimited((String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim());
+    const items = await Promise.all(raw.slice(0, 30).filter(x => x && typeof x.u === 'string' && /^https?:/.test(x.u) && typeof x.title === 'string' && x.title).map(async x => {
+      const desc = typeof x.desc === 'string' ? x.desc : '', it = { u: x.u.slice(0, 600), title: cleanLine(x.title, 220), desc: cleanLine(desc, 900), pay: !!x.pay, ok: false };
+      if (slow || x.u.length > 600 || x.title.length > 1000 || desc.length > 2000) return it;
+      const st = { url: x.u, title: x.title, pay: !!x.pay }, who = openSeal(x.sg, { ...st, desc }) || (desc ? null : openSeal(x.sg, { ...st, desc: x.title }));
+      const nm = who && normName(x.n); if (!nm) return it;
+      if (!who.includes(nm) && !(' ' + normName(x.title + ' ' + desc) + ' ').includes(' ' + nm + ' ')) return it;   // the story isn't about him
+      const f = await factsFor(x.n, String(x.t || '').toUpperCase().slice(0, 4), req.headers.host); if (!f) return it;   // not a fantasy player
+      /* written up as a trade only when our own data confirmed the move and the story says it happened, never on the page's word */
+      const said = x.title + ' ' + desc.slice(0, 400), trade = x.f === 'trade' && !!f.move && TR_WORD.test(said) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
+      return { ...it, ok: true, n: f.n, pos: f.pos, t: f.t, ctx: f.ctx, f: trade ? 'trade' : '', from: trade ? f.move.from : '', to: trade ? f.move.to : '' };
+    }));
     const v = await recapAll(items);
-    return res.status(200).json({ ai: true, items: v, err: Object.keys(v).length < items.length ? LAST_ERR : undefined });
+    return res.status(200).json({ ai: true, items: v, err: Object.keys(v).length < items.length ? LAST_ERR || undefined : undefined });
   }
   const name = String(q.name || '').slice(0, 60), team = String(q.team || '').toUpperCase().slice(0, 4), pos = String(q.pos || '').slice(0, 4);
   /* batch mode for the AI Helper: raw headlines for many players at once, no AI summaries (so no cost).
@@ -385,7 +407,7 @@ async function handler(req, res) {
         return items.map(i => ({ ...i, kind: kindOf(i) })).filter(i => i.kind).slice(0, 5).map(i => ({
           n: x.n, kind: i.kind, title: i.title, desc: clip(i.desc, 700), url: i.url, outlet: i.outlet, also: i.also.slice(0, 3),
           at: i.at, img: i.img || null, video: !!i.video, pay: !!i.pay,
-        }));
+        })).map(i => ({ ...i, sg: seal(i, [x.n]) }));
       } catch { return []; }
     }));
     const v = { updated: new Date().toISOString(), items: per.flat() };
@@ -418,7 +440,7 @@ async function handler(req, res) {
           .map(i => ({ i, s: (i.pay ? -3 : 0) + (norm(i.title).includes(last) ? 2 : 0) + (moveOf(i.title) === 'trade' ? 2 : 0) + (i.desc ? 1 : 0) + Date.parse(i.at || 0) / 864e5 / 100 }))
           .sort((a, b) => b.s - a.s);
         const b = good[0] && good[0].i;
-        if (b) out[x.n] = { title: b.title, desc: clip(b.desc, 700), url: b.url, outlet: b.outlet, at: b.at, img: b.img || null, pay: !!b.pay };
+        if (b) { const o = { title: b.title, desc: clip(b.desc, 700), url: b.url, outlet: b.outlet, at: b.at, img: b.img || null, pay: !!b.pay }; out[x.n] = { ...o, sg: seal(o, [x.n]) }; }
       } catch { }
     }));
     const v = { updated: new Date().toISOString(), items: out };
@@ -452,7 +474,7 @@ async function handler(req, res) {
     try { items = await archiveMerge('league_news', items, { days: 7, max: 300, same: (a, b) => similar(a.title, b.title, new Set()) }); } catch { }
     /* stories saved before the labels changed get the new ones too */
     items.forEach(x => { if (x && x.kind !== 'trade' && x.kind !== 'inj' && x.kind !== 'role') x.kind = lgKind(x.title, x.desc, x.athletes, x.at); });
-    items = items.filter(x => !celebOnly(x.kind, x.title));
+    items = items.filter(x => !celebOnly(x.kind, x.title)).map(x => ({ ...x, sg: seal(x, x.athletes) }));
     const v = { updated: new Date().toISOString(), items };
     cache.set('league', { at: Date.now(), v });
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600');

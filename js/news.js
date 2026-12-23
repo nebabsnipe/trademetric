@@ -513,12 +513,12 @@ function tmnStories(Ls){const ids=[];Ls.forEach(c=>{if(TMN.lg!=='all'&&c.key!==T
     /* basically the same story as one already in: keep the first, credit the second outlet on it */
     const d=out.find(o=>tmnSameStory(o,x));if(d){
       /* the free version of a subscriber-only story takes its place */
-      if(d.pay&&!x.pay){const o=d.outlet;Object.assign(d,{url:x.url,outlet:x.outlet,title:x.title,desc:x.desc||d.desc,img:x.img||d.img,pay:false,type:x.type});if(o&&!(d.also||[]).includes(o))d.also=[...(d.also||[]),o];return}
+      if(d.pay&&!x.pay){const o=d.outlet;Object.assign(d,{url:x.url,outlet:x.outlet,title:x.title,desc:x.desc||d.desc,img:x.img||d.img,pay:false,type:x.type,sg:x.sg});if(o&&!(d.also||[]).includes(o))d.also=[...(d.also||[]),o];return}
       if(x.outlet&&d.outlet!==x.outlet&&!(d.also||[]).includes(x.outlet))d.also=[...(d.also||[]),x.outlet];if(!d.img&&x.img)d.img=x.img;return}
     out.push(x)};
-  (TMN.art&&TMN.art.items||[]).forEach(a=>add({type:a.video?'vid':'art',kind:a.kind,pid:byName[norm(a.n)],title:a.title,desc:a.desc,url:a.url,outlet:a.outlet,also:a.also||[],img:a.img,at:Date.parse(a.at||0),pay:!!a.pay}));
+  (TMN.art&&TMN.art.items||[]).forEach(a=>add({type:a.video?'vid':'art',kind:a.kind,pid:byName[norm(a.n)],title:a.title,desc:a.desc,url:a.url,outlet:a.outlet,also:a.also||[],img:a.img,at:Date.parse(a.at||0),pay:!!a.pay,sg:a.sg}));
   if(typeof FEED!=='undefined'&&FEED){
-    (FEED.news||[]).forEach(a=>{const pid=who(a.title+' '+(a.desc||''),a.athletes);add({type:a.type==='Media'?'vid':'art',kind:tmnKind(a.title,a.desc),pid,title:a.title,desc:a.desc&&a.desc!==a.title?a.desc.slice(0,700):'',url:a.url,outlet:a.pay?'ESPN+':'ESPN',also:[],img:a.img,at:Date.parse(a.at||0),pay:!!a.pay})});
+    (FEED.news||[]).forEach(a=>{const pid=who(a.title+' '+(a.desc||''),a.athletes);add({type:a.type==='Media'?'vid':'art',kind:tmnKind(a.title,a.desc),pid,title:a.title,desc:a.desc&&a.desc!==a.title?a.desc.slice(0,700):'',url:a.url,outlet:a.pay?'ESPN+':'ESPN',also:[],img:a.img,at:Date.parse(a.at||0),pay:!!a.pay,sg:a.sg})});
     /* injury and role videos: coach and team updates on the NFL's and teams' channels, ESPN segments (not play clips) */
     (FEED.videos||[]).forEach(v=>{const pid=who(v.title,v.athletes);if(!pid)return;const k=tmnKind(v.title,'');if(!k)return;
       add({type:'vid',kind:k,pid,title:v.title,desc:'',url:v.url,outlet:v.src==='espn'?'ESPN':chName(v)+' on YouTube',also:[],img:v.thumb,at:Date.parse(v.at||0),dur:v.dur})})}
@@ -706,13 +706,13 @@ function tmnRankCard(e){const p=byId[e.pid];if(!p)return '';const one=e.type==='
       <div class="tmn-ev-main"><div class="tmn-b-av tmn-rank-av">${av(p)}<span class="tmn-rmedal">${one?1:2}</span></div><div class="tmn-ev-txt"><h3>${esc(e.head)}</h3>${e.sub?`<p>${esc(e.sub)}</p>`:''}
         ${tmnMulti()||(e.leagues||[]).some(l=>l.bench)?`<div class="tmn-lgs">${(e.leagues||[]).map(l=>`<span class="tmn-lchip${l.bench?' bench':''}">${esc(l.name)}${l.bench?' · bench':''}</span>`).join('')}</div>`:''}</div></div></div></article>`}
 /* recaps: each story's biggest takeaway as its title plus a few key points, written once per story by /api/news */
-const TMN_RC_LS='tm-news-recap-v5';try{['v2','v3','v4'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag */
+const TMN_RC_LS='tm-news-recap-v6';try{['v2','v3','v4','v5'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v6: only from stories the server found itself */
 function tmnRecaps(){if(TMN.rc)return TMN.rc;try{TMN.rc=JSON.parse(localStorage.getItem(TMN_RC_LS)||'null')}catch(e){}TMN.rc=TMN.rc||{};return TMN.rc}
 async function tmnLoadRecaps(list){const R=tmnRecaps();TMN.rcTried=TMN.rcTried||new Set();
   const todo=list.filter(x=>(x.type==='art'||x.type==='lg'||x.type==='trade')&&x.url&&(!R[x.url]||tmnRcPts(R[x.url]).length<(R[x.url].pts||[]).length)&&!TMN.rcTried.has(x.url)).slice(0,30);if(!todo.length||TMN.rcBusy)return;
   TMN.rcBusy=true;todo.forEach(x=>TMN.rcTried.add(x.url));
   try{const r=await fetch('/api/news?recap=1',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({items:todo.map(x=>{const p=byId[x.pid];return {u:x.url,n:p&&p.n,pos:p&&p.pos,t:p&&p.t,ctx:tmnCtx(p),title:x.title,desc:x.desc||'',outlet:x.outlet,pay:!!x.pay,...(x.type==='trade'||x.kind==='trade'?{f:'trade',from:x.from||'',to:x.to||''}:{})}})})});
+      body:JSON.stringify({items:todo.map(x=>{const p=byId[x.pid];return {u:x.url,n:p&&p.n,t:p&&p.t,title:x.title,desc:x.desc||'',pay:!!x.pay,sg:x.sg||'',...(x.type==='trade'||x.kind==='trade'?{f:'trade'}:{})}})})});
     const j=r.ok?await r.json():null;
     if(j&&j.items&&Object.keys(j.items).length){Object.assign(R,j.items);
       const keys=Object.keys(R);if(keys.length>400)keys.slice(0,keys.length-400).forEach(k=>delete R[k]);
@@ -839,7 +839,7 @@ function tmnLeagueNews(Ls,picked){const raw=TMN.lgn&&TMN.lgn.items;if(!raw||!raw
     const g=tmnLgGrp(a.kind),kd=g==='move'?lgKind(a.title,a.desc,[byId[pid].n],a.at):a.kind;
     /* nothing a manager needs: a celebration story, or one the recap read as pure color */
     if(g==='move'){const rc=tmnRecaps()[a.url];if((rc&&rc.fluff&&kd!=='move')||(['game','team','news'].includes(kd)&&TMN_CELEB.test(a.title||'')))return}
-    const x={type:'lg',k:'lg:'+a.url,g,kind:kd,pid,yours:mine.has(pid),title:a.title,desc:a.desc,url:a.url,outlet:a.outlet,img:a.img,at,leagues:[],pay:!!a.pay};
+    const x={type:'lg',k:'lg:'+a.url,g,kind:kd,pid,yours:mine.has(pid),title:a.title,desc:a.desc,url:a.url,outlet:a.outlet,img:a.img,at,leagues:[],pay:!!a.pay,sg:a.sg};
     if((picked||[]).some(o=>tmnSameStory(o,x))||out.some(o=>tmnSameStory(o,x)))return;
     seen.add(a.url);out.push(x)});
   const tr=out.filter(x=>x.kind==='trade'),rest=out.filter(x=>x.kind!=='trade').sort((a,b)=>b.at-a.at).slice(0,14);
@@ -847,7 +847,7 @@ function tmnLeagueNews(Ls,picked){const raw=TMN.lgn&&TMN.lgn.items;if(!raw||!raw
 /* Trades of top-500 players (overall fantasy rank, kickers and defenses aside). Two sources: team changes the nightly data update saw (DATA.moves: [id, from, to, day]),
    and trade stories from the outlets. Each trade gets one card. It carries a story about that trade when there is a
    good one (from the shared outlets, else /api/news?trades= searches for it); with none it still shows, without a link. */
-const TMN_TR_LS='tm-news-trades-v1';
+const TMN_TR_LS='tm-news-trades-v2';try{localStorage.removeItem('tm-news-trades-v1')}catch(e){}
 const TMN_TRADE_TOP=500;   /* trade cards for anyone ranked inside this */
 try{const c=JSON.parse(localStorage.getItem(TMN_TR_LS)||'null');if(c&&c.items)TMN.tra=c}catch(e){}
 async function tmnLoadTradeArts(list){const need=list.filter(x=>!x.url&&!(TMN.tra&&TMN.tra.items&&TMN.tra.items[x.pid]&&Date.now()-TMN.tra.items[x.pid].at<30*60e3));
@@ -878,11 +878,11 @@ function tmnTrades(Ls,lg){const rk=id=>(typeof V!=='undefined'&&V&&V.rank&&V.ran
   const cut=Date.now()-14*864e5,by={},ok=tmnMovesOK();
   Object.values(ok).forEach(({id,from,to,at,day})=>{if(rk(id)>TMN_TRADE_TOP||at<cut)return;by[id]={from,to,at,mday:day,day:true}});
   /* trade stories only attach to a confirmed move, and only if they pass the story check */
-  (lg||[]).filter(x=>x.kind==='trade'&&by[x.pid]).forEach(x=>{const m=by[x.pid];if(!tmnTradeStoryOK(x,x.pid,m.mday))return;if(!m.url||(m.pay&&!x.pay)){m.url=x.url;m.title=x.title;m.desc=x.desc;m.outlet=x.outlet;m.img=x.img;m.pay=!!x.pay;m.at=Math.min(m.at,x.at);m.day=false}});
+  (lg||[]).filter(x=>x.kind==='trade'&&by[x.pid]).forEach(x=>{const m=by[x.pid];if(!tmnTradeStoryOK(x,x.pid,m.mday))return;if(!m.url||(m.pay&&!x.pay)){m.url=x.url;m.title=x.title;m.desc=x.desc;m.outlet=x.outlet;m.img=x.img;m.pay=!!x.pay;m.sg=x.sg;m.at=Math.min(m.at,x.at);m.day=false}});
   const out=Object.entries(by).map(([pid,m])=>{let a=m.url?null:TMN.tra&&TMN.tra.items&&TMN.tra.items[pid]&&TMN.tra.items[pid].a;
     if(a&&!tmnTradeStoryOK(a,pid,m.mday))a=null;
     const how=m.url||a?'trade':'move';
-    const x={type:'trade',kind:'trade',how,k:'tr:'+pid,pid,mday:m.mday,from:m.from,to:m.to||byId[pid].t,yours:mine.has(pid),at:m.at,day:!!m.day,leagues:[],url:m.url||(a&&a.url)||'',title:m.title||(a&&a.title)||'',desc:m.desc||(a&&a.desc)||'',outlet:m.outlet||(a&&a.outlet)||'',img:m.img||(a&&a.img)||null,pay:m.url?!!m.pay:!!(a&&a.pay)};
+    const x={type:'trade',kind:'trade',how,k:'tr:'+pid,pid,mday:m.mday,from:m.from,to:m.to||byId[pid].t,yours:mine.has(pid),at:m.at,day:!!m.day,leagues:[],url:m.url||(a&&a.url)||'',title:m.title||(a&&a.title)||'',desc:m.desc||(a&&a.desc)||'',outlet:m.outlet||(a&&a.outlet)||'',img:m.img||(a&&a.img)||null,pay:m.url?!!m.pay:!!(a&&a.pay),sg:m.url?m.sg:a&&a.sg};
     if(a&&a.at){const t=Date.parse(a.at);if(t){if(t<x.at)x.at=t;x.day=false}}return x}).sort((a,b)=>b.at-a.at).slice(0,20);
   tmnLoadTradeArts(out);return out}
 /* a story's title, always about the player on the card: when the headline doesn't name him, lead with his name */
@@ -896,31 +896,6 @@ function tmnOwnChip(x){const ow=x.yours?'mine':typeof OWN==='undefined'||OWN[x.p
 /* a recap point that only says the story had no details is never shown (the server writes those stories again) */
 const TMN_RC_EMPTY=/\b(headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
 const tmnRcPts=rc=>(rc.pts||[]).filter(t=>!TMN_RC_EMPTY.test(t));
-/* his last three games (newest first) plus his season average, sent with a story so a headline-only recap can back
-   the headline up with what he has actually done lately */
-function tmnGameTxt(pos,g){const r=v=>Math.round(v||0),T=(n,w)=>n?`${n} ${w}${n===1?'':'s'}`:'';
-  const pass=`${g.cmp||0} comp, ${r(g.pyd)} pass yds`+(g.ptd?`, ${T(g.ptd,'pass TD')}`:'')+(g.int?`, ${T(g.int,'INT')}`:'');
-  const rush=`${T(g.ratt,'carry').replace('carrys','carries')||'0 carries'}, ${r(g.ryd)} rush yds`+(g.rtd?`, ${T(g.rtd,'rush TD')}`:'');
-  const rec=`${T(g.tgt,'target')||'0 targets'}, ${g.rec||0} catches, ${r(g.recyd)} rec yds`+(g.rectd?`, ${T(g.rectd,'rec TD')}`:'');
-  const parts=pos==='QB'?[pass,g.ryd?rush:'']:pos==='RB'?[rush,g.tgt?rec:'']:[rec,g.ratt?rush:''];
-  return parts.filter(Boolean).join(', ')+(g.snap&&g.snap<100?`, ${r(g.snap)}% of snaps`:'')}
-function tmnCtx(p){if(!p||!['QB','RB','WR','TE'].includes(p.pos)||typeof genLog!=='function')return '';let L=[];
-  try{L=genLog(p).log}catch(e){return ''}
-  const last=L.filter(g=>!g.bye).slice(-3).reverse().map(g=>`Week ${g.w} ${g.home?'vs':'at'} ${g.opp}: ${g.dnp?'did not play':tmnGameTxt(p.pos,g)}`);
-  const r=v=>Math.round(v||0),d=v=>(v||0).toFixed(1);
-  const avg=p.pos==='QB'?`${r(p.pyd)} pass yds, ${d(p.ptd)} pass TDs, ${r(p.ryd)} rush yds`:p.pos==='RB'?`${d(p.ratt)} carries, ${r(p.ryd)} rush yds, ${d(p.tgt)} targets`:`${d(p.tgt)} targets, ${d(p.rec)} catches, ${r(p.recyd)} rec yds`;
-  /* the situation around him, so a short story can be explained, not just backed by numbers */
-  const sit=[],dc=typeof DEPTH!=='undefined'&&DEPTH[p.id];if(dc&&dc[0])sit.push(`${p.pos}${dc[0]} on the ${p.t} depth chart`);
-  const st=stOf(p.id);if(st)sit.push(`his status: ${ST_LABEL[st]||st}`);
-  const pr=typeof PRAC!=='undefined'&&PRAC[p.id];if(pr&&pr.length){const z=pr[pr.length-1];if(z&&z[1])sit.push(`latest practice (Week ${z[0]}): ${z[1]==='FP'?'full':z[1]==='LP'?'limited':z[1]==='DNP'?'did not practice':z[1]}${z[2]?` (${z[2]})`:''}`)}
-  const sn=L.filter(g=>!g.bye&&!g.dnp&&g.snap).map(g=>g.snap);if(sn.length>=5){const a3=sn.slice(-3).reduce((a,b)=>a+b,0)/3,a0=sn.slice(0,-3).reduce((a,b)=>a+b,0)/(sn.length-3);
-    if(Math.abs(a3-a0)>=8)sit.push(`snap share ${a3>a0?'up':'down'} lately: ${r(a3)}% over his last 3 games vs ${r(a0)}% before`)}
-  const out=Object.values(byId).filter(q=>q.t===p.t&&q.id!==p.id&&['QB','RB','WR','TE'].includes(q.pos)&&['O','IR','PUP','D','SUS'].includes(stOf(q.id))&&((typeof V!=='undefined'&&V&&V.rank&&V.rank[q.id])||999)<300)
-    .slice(0,3).map(q=>`${q.n} (${q.pos}, ${ST_LABEL[stOf(q.id)]||stOf(q.id)})`);if(out.length)sit.push(`teammates hurt or out: ${out.join(', ')}`);
-  const mv=typeof DATA!=='undefined'&&(DATA.moves||[]).find(m=>m[0]===p.id);if(mv)sit.push(`traded or moved from ${mv[1]} to ${mv[2]} on ${mv[3]}`);
-  const nx=typeof OPP!=='undefined'&&OPP[p.t]&&OPP[p.t][WEEK];if(nx){const dr=typeof defRank==='function'?defRank(nx.opp,p.pos):0;
-    sit.push(`next game: Week ${WEEK} ${nx.home?'vs':'at'} ${nx.opp}${dr?`, whose defense ranks ${ord(dr)} of 32 at stopping ${p.pos}s (1st is toughest)`:''}`)}else sit.push(`Week ${WEEK}: bye`);
-  return [...last,`Season average per game: ${avg}`,...sit].join('; ')}
 function tmnBodyOf(p,x,rc,fallback){const pts=rc?tmnRcPts(rc):[];return rc?`<h3>${esc(tmnTitleFor(p,rc.t))}</h3>${pts.length?`<ul class="tmn-pts">${pts.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}`
   :`<h3>${esc(x.title?tmnTitleFor(p,x.title):fallback)}</h3>${x.desc&&x.desc!==x.title?`<p class="tmn-clamp">${esc(x.desc)}</p>`:''}`}
 function tmnStoryShell({x,p,cls,tone,lbl,right,body,link,pay,vid,inj}){const io=tmnInjOut(inj);if(io)cls+=' inj-out';

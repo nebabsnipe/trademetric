@@ -99,3 +99,12 @@ When the last game of the week ends (normally Monday night), the site keeps show
 ## Season Sim works for every league calendar (fixed 2026-12-23)
 - My Team, Trades, League and Season Sim crashed from Week 16 on in leagues with 6 or more playoff teams when the regular season ran 15+ weeks, or when the league also plays the league average each week (two results a week, so the win-loss record looked like twice as many weeks). The playoff rounds in `simulate()` now start after the league's own regular season, and `realPlayed()` turns doubled results back into weeks.
 - Not done: for league-average leagues the sim still only plays the head-to-head game in the weeks left, so mid-season odds and projected records are rough. It needs the league's setting saved at import.
+
+## Live fixes (2026-12-23)
+
+- **News summaries only come from stories the server found.** Every story `/api/news` and `/api/feed` hands out carries a seal (`sg`, see `api/_story.js`). `/api/news?recap=1` only writes a summary when the seal matches the story's address, headline and text. Player facts and a trade's teams come from `data/nfl.json`, never from the page. Saved summaries now use `v6` keys, so nothing saved before this is shown. Test: `node scripts/test-news-seal.mjs`.
+- **Fantasy playoffs** use the league's own bracket (`js/playoffs.js`, kept on `S.real.po`, re-read with every league sync). My Team shows the playoff opponent, a bye, "knocked out" or the champion. Season Sim plays out only what is left of the bracket. Rounds that last two weeks count in the title odds, but the matchup card sends people to their league's app. Leagues added by hand say that we can't see their bracket. Test: `node scripts/test-playoffs.mjs`.
+- **100% and 0%** only show when nothing can change them (`sureIn`, `sureOut`, `pctSure`). Division winners are allowed for. Otherwise ">99%" and "<1%".
+- **After Week 18** the site stays on Week 18 (`scripts/update_data.py` and `js/app.js`).
+- **Leagues without platform data** no longer crash once the NFL has played more weeks than the made-up schedule has.
+- **When merging into `offseason-main`:** `js/offnews.js` must pass `sg` along if it asks for summaries, and `js/playoffs.js` must load before `js/app.js`.

@@ -5,6 +5,7 @@
 // so it is cached at Vercel's edge (the page adds a 5-minute time bucket to the URL).
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
+import { seal } from './_story.js';
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const TEAM = { WSH: 'WAS', LA: 'LAR', JAC: 'JAX' };
@@ -128,7 +129,9 @@ async function handler(req, res) {
     news.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0));
 
     const vseen = new Set(), uniq = videos.filter(v => { v.id = String(v.id); if (vseen.has(v.id)) return false; vseen.add(v.id); return true; });
-    const out = { season, week, updated: new Date().toISOString(), games, videos: uniq, news: news.slice(0, 250) };
+    /* sg: the seal that lets the page ask for a summary of this story (api/_story.js). The page shows the first 700 characters */
+    const sealed = news.slice(0, 250).map(n => ({ ...n, sg: seal({ ...n, desc: String(n.desc || '').slice(0, 700) }, n.athletes) }));
+    const out = { season, week, updated: new Date().toISOString(), games, videos: uniq, news: sealed };
     if (req.query && req.query.debug) out.debug = {
       fanKeys: fan && Object.keys(fan), genKeys: gen && Object.keys(gen),
       fan0: fan && (fan.feed || fan.articles || [])[0] || null, yt: yt.length, ytKey: !!process.env.YOUTUBE_API_KEY,
