@@ -26,6 +26,10 @@ const ms = (...p) => p.flatMap(([a, b], i) => [{ roster_id: a, matchup_id: b ? i
 { const c = world(16); eq('Sleeper two-week rounds', [c.api.poRounds(15, 2, 2), c.api.poRounds(15, 2, 1), c.api.poRounds(15, 3, 0)], [{ 1: [15, 16], 2: [17, 18] }, { 1: [15], 2: [16, 17] }, { 1: [15], 2: [16], 3: [17] }]);
   c.S.real.po = c.api.poSleeper([{ r: 1, m: 1, t1: 1, t2: 4 }, { r: 1, m: 2, t1: 2, t2: 3 }, { r: 2, m: 3, t1_from: { w: 1 }, t2_from: { w: 2 }, p: 1 }], rid, { playoff_week_start: 15, playoff_round_type: 2 }, ms([1, 4], [2, 3]));
   eq('  a two-week round never becomes a one-week matchup', [c.api.poNow().long, c.api.poGames()], [true, []]); }
+{ const c = world(16), B = [{ r: 1, m: 1, t1: 1, t2: 4 }, { r: 1, m: 2, t1: 2, t2: 3 }, { r: 2, m: 3, t1_from: { w: 1 }, t2_from: { w: 2 }, p: 1 }], po = c.api.poSleeper(B, rid, { playoff_week_start: 15, playoff_round_type: 2 }, ms([1, 4], [2, 3], [7, 8])); c.S.real.po = po;
+  const before = c.api.titleOdds('t1', .6); Object.assign(po.base, { t1: 90, t4: 80, t2: 70, t3: 75 });
+  eq('second week of a two-week round: no odds until the first week\'s points are in', [before, c.api.titleOdds('t1', .6)], ['—', '60%']);
+  c.S.me = 't7'; eq('  a consolation game in that round is mentioned', /consolation round that lasts two weeks/.test(c.api.poNoGame()), true); }
 { const c = world(15); eq('Sleeper: no bracket yet', [c.api.poSleeper([], rid, {}, []), c.api.poSleeper(null, rid, {}, []), c.api.poWhere('t1')], [null, null, null]);
   c.S.real.po = { wk: 14, in: ['t1'], alive: ['t1'], now: [], tree: {} }; eq('  a bracket read for another week is not used', c.api.poNow(), null); }
 

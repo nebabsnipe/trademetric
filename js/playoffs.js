@@ -24,6 +24,8 @@ function poBuild(tree, fin, now, base, field) { const seen = new Set(), all = ne
   const F = tree[fin], keep = {}; seen.forEach(id => { if (tree[id]) keep[id] = tree[id]; });
   const cur = Object.values(keep).find(g => !g.w && g.wks.includes(WEEK));
   return { wk: WEEK, in: [...new Set([...all, ...(field || [])])], alive: [...new Set(poCan(keep, { w: fin }))], champ: (F && F.w) || null, now: now || [], tree: keep, fin, long: !!(cur && cur.wks.length > 1), base: base || {} }; }
+/* the second week of a two-week round, and we don't have the first week's points: who is ahead isn't known */
+const poNoBase = po => po.long && Object.values(po.tree).some(g => !g.w && g.wks.includes(WEEK) && g.wks[0] < WEEK && [g.a, g.b].flatMap(x => poCan(po.tree, x)).some(t => !(t in po.base)));
 
 /* Sleeper: /winners_bracket lists every game: r round, m id, t1 and t2 teams, w winner, t1_from / t2_from {w or l: game}, p 1 = the final */
 function poSleeper(B, rid, settings, ms) { if (!Array.isArray(B)) return null; const F = B.find(m => m && m.p === 1); if (!F) return null;
@@ -48,7 +50,7 @@ function poEspn(d, rid) { const st = (d.settings && d.settings.scheduleSettings)
   ps.forEach(p => { open = []; W.filter(m => +m.matchupPeriodId === p).forEach(m => { const a = rid[m.home.teamId], b = m.away && rid[m.away.teamId]; if (!a) return;
       if (!b) { open.push(from[a] || a); return; }                                            /* a bye: straight through to the next round */
       const k = 'g' + ++id, w = m.winner === 'HOME' ? a : m.winner === 'AWAY' ? b : null, wks = wksOf(p); tree[k] = { a: from[a] || a, b: from[b] || b, w, wks };
-      if (!w && wks.includes(WEEK) && wks[0] < WEEK) { const pts = x => Object.entries(x.pointsByScoringPeriod || {}).reduce((s, [q, v]) => s + (+q < WEEK ? +v || 0 : 0), 0); base[a] = pts(m.home); base[b] = pts(m.away); }
+      if (!w && wks.includes(WEEK) && wks[0] < WEEK) { const pts = x => Object.entries(x.pointsByScoringPeriod || {}).reduce((s, [q, v]) => s + (+q < WEEK ? +v || 0 : 0), 0); if (m.home.pointsByScoringPeriod && m.away.pointsByScoringPeriod) { base[a] = pts(m.home); base[b] = pts(m.away); } }
       if (w) from[w] = { w: k }; open.push({ w: k }); }); });
   /* teams with a bye that ESPN doesn't list as a game: seeds inside the playoffs that aren't in any bracket game yet */
   const listed = new Set(W.flatMap(m => [rid[m.home.teamId], m.away && rid[m.away.teamId]])), spots = +st.playoffTeamCount || 0;
@@ -78,7 +80,8 @@ function poNoGame(name) { const po = poNow(), w = po && poWhere(S.me), nm = t =>
   if (!po) return `<p class="empty">${S.real && S.real.src ? `The regular season is over. We can't see your league's playoff bracket yet, so check ${S.real.src.type === 'espn' ? 'ESPN' : 'Sleeper'} for this week's games.` : `The regular season is over. This league was added by hand, so we can't see its playoff games.`}</p>`;
   if (w === 'champ') return `<p class="empty"><b>You won the title.</b> The season is over.</p>`;
   if (po.champ) return `<p class="empty">The season is over. ${nm(po.champ)} won the title.</p>`;
-  if (po.long && (w === 'alive')) { const g = po.now.find(x => x.includes(S.me)), o = g && (g[0] === S.me ? g[1] : g[0]); return `<p class="empty">You're playing ${o ? nm(o) : 'a playoff game'} in a round that lasts two weeks. Your league's app has the combined score.</p>`; }
+  const g = po.now.find(x => x.includes(S.me));
+  if (po.long && g) { return `<p class="empty">You're playing ${nm(g[0] === S.me ? g[1] : g[0])} in a ${g[2] === 'title' ? '' : 'consolation '}round that lasts two weeks. Your league's app has the combined score.</p>`; }
   if (w === 'wait') return `<p class="empty">We're waiting for your league to close last week's game. Your next opponent shows up here after that.</p>`;
   if (w === 'bye') return `<p class="empty"><b>You have a bye this week.</b> You're through to the next round.</p>`;
   if (w === 'out') return `<p class="empty">You were knocked out of the playoffs, and you don't have a game this week.</p>`;
@@ -102,4 +105,4 @@ const pctSure = (x, sure) => sure === true ? '100%' : sure === false ? '0%' : x 
 const poOdds = (t, x) => pctSure(x, sureIn(t) ? true : sureOut(t) ? false : undefined);
 /* past the first playoff week without a bracket, or while last week's games are still open, we can't know who is through,
    so no title odds are shown */
-function titleOdds(t, x) { const w = poWhere(t); if ((!w && WEEK > poLast() + 1) || (w && !['champ', 'out', 'missed'].includes(w) && poWaiting(poNow()))) return '—'; return pctSure(x, w === 'champ' ? true : w === 'out' || w === 'missed' || (!w && sureOut(t)) ? false : undefined); }
+function titleOdds(t, x) { const w = poWhere(t); if ((!w && WEEK > poLast() + 1) || (w && !['champ', 'out', 'missed'].includes(w) && (poWaiting(poNow()) || poNoBase(poNow())))) return '—'; return pctSure(x, w === 'champ' ? true : w === 'out' || w === 'missed' || (!w && sureOut(t)) ? false : undefined); }

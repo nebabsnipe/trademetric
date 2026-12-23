@@ -338,12 +338,12 @@ const RC_EMPTY = /\b(headline only|no (supporting |further |additional |other )?
 const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
 const RC_KIND = { move: 'move', discipline: 'disc', disc: 'disc', game: 'game', team: 'team', news: 'news', trade: 'trade', injury: 'inj', inj: 'inj', role: 'role' };
 async function recapAll(items) {
-  const out = {}, todo = [];
-  items.forEach(x => { const c = RECAPS.get(rk(x)); if (c && Date.now() - c.at < 7 * 864e5 && !rcBad(c.v)) out[x.u] = c.v; else todo.push(x); });
+  const out = {}, todo = [], at = x => x.k || x.u;   /* k: the page's own name for the story and player, sent back as is */
+  items.forEach(x => { const c = RECAPS.get(rk(x)); if (c && Date.now() - c.at < 7 * 864e5 && !rcBad(c.v)) out[at(x)] = c.v; else todo.push(x); });
   /* a story someone else already had recapped: read it from the shared store instead of paying to write it again */
   if (todo.length && sharedOn()) {
     const got = await recapsGet(todo.map(rk));
-    for (let i = todo.length - 1; i >= 0; i--) { const v = got[rk(todo[i])]; if (!rcBad(v)) { RECAPS.set(rk(todo[i]), { at: Date.now(), v }); out[todo[i].u] = v; todo.splice(i, 1); } }
+    for (let i = todo.length - 1; i >= 0; i--) { const v = got[rk(todo[i])]; if (!rcBad(v)) { RECAPS.set(rk(todo[i]), { at: Date.now(), v }); out[at(todo[i])] = v; todo.splice(i, 1); } }
   }
   /* only stories this server found and sealed are ever summarised (x.ok, set by the caller) */
   const write = todo.filter(x => x.ok);
@@ -355,7 +355,7 @@ async function recapAll(items) {
       arr.forEach(a => { const x = a && ch[a.i]; if (!x || !a.title) return;
         const v = { t: cleanLine(a.title, 110), pts: (Array.isArray(a.points) ? a.points : []).map(p => cleanLine(p, 140)).filter(p => p && !RC_EMPTY.test(p)).slice(0, 3) };
         const k = RC_KIND[String(a.kind || '').toLowerCase().trim()]; if (k) v.k = k; if (a.fluff === true) v.fluff = 1;
-        RECAPS.set(rk(x), { at: Date.now(), v }); out[x.u] = v; made[rk(x)] = v; });
+        RECAPS.set(rk(x), { at: Date.now(), v }); out[at(x)] = v; made[rk(x)] = v; });
     }));
     if (sharedOn()) await recapsPut(made);
     if (RECAPS.size > 3000) [...RECAPS.keys()].slice(0, 1000).forEach(k => RECAPS.delete(k));
@@ -370,7 +370,7 @@ export { lgKind, recapAll, celebOnly };
 
 async function handler(req, res) {
   const q = req.query || {};
-  /* recap mode for the News tab: POST {items:[{u,n,t,title,desc,pay,sg}]} -> {items:{[url]:{t,pts}}}
+  /* recap mode for the News tab: POST {items:[{k,u,n,t,title,desc,pay,sg}]} -> {items:{[k]:{t,pts}}}
      Everyone sees the same summary, so it may only be written from a story this server handed out itself: sg is the
      seal it came with (api/_story.js). A story without a good seal still gets a summary that is already saved. The
      player's facts come from our own data, and a trade's teams only from a confirmed move. */
@@ -379,14 +379,14 @@ async function handler(req, res) {
     const raw = (req.body && Array.isArray(req.body.items)) ? req.body.items : [];
     const slow = recapLimited((String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim());
     const items = await Promise.all(raw.slice(0, 30).filter(x => x && typeof x.u === 'string' && /^https?:/.test(x.u) && typeof x.title === 'string' && x.title).map(async x => {
-      const desc = typeof x.desc === 'string' ? x.desc : '', it = { u: x.u.slice(0, 600), n: cleanLine(x.n, 60), title: cleanLine(x.title, 220), desc: cleanLine(desc, 900), pay: !!x.pay, ok: false };
+      const desc = typeof x.desc === 'string' ? x.desc : '', it = { k: typeof x.k === 'string' ? x.k.slice(0, 700) : '', u: x.u.slice(0, 600), n: cleanLine(x.n, 60), title: cleanLine(x.title, 220), desc: cleanLine(desc, 900), pay: !!x.pay, ok: false };
       if (slow || x.u.length > 600 || x.title.length > 1000 || desc.length > 2000) return it;
       const st = { url: x.u, title: x.title, pay: !!x.pay }, who = openSeal(x.sg, { ...st, desc }) || (desc ? null : openSeal(x.sg, { ...st, desc: x.title }));
       const nm = who && normName(x.n); if (!nm) return it;
       if (!who.includes(nm) && !(' ' + normName(x.title + ' ' + desc) + ' ').includes(' ' + nm + ' ')) return it;   // the story isn't about him
       const f = await factsFor(x.n, String(x.t || '').toUpperCase().slice(0, 4), req.headers.host); if (!f) return it;   // not a fantasy player
-      /* written up as a trade only when our own data confirmed the move and the story says it happened, never on the page's word */
-      const trade = x.f === 'trade' && !!f.move && tradeSays(x.title, desc, f.n) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
+      /* written up as a trade when our own data confirmed the move and the story says it happened. The page has no say in it */
+      const trade = !!f.move && tradeSays(x.title, desc, f.n) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
       return { ...it, ok: true, n: f.n, pos: f.pos, t: f.t, ctx: f.ctx, f: trade ? 'trade' : '', from: trade ? f.move.from : '', to: trade ? f.move.to : '' };
     }));
     const v = await recapAll(items);

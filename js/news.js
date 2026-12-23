@@ -495,7 +495,7 @@ function tmnSameStory(a,b){if(!a||!b)return false;if(a.url&&a.url===b.url)return
   /* a trade card and a story about that player's trade are the same news */
   if(same&&(a.kind==='trade'||a.type==='trade')&&(b.kind==='trade'||b.type==='trade'))return true;
   const skip=new Set([...(pa?tmnWords(pa.n):[]),...(pb?tmnWords(pb.n):[])]);
-  const R=tmnRecaps(),ta=[a.title,R[a.url]&&R[a.url].t].filter(Boolean),tb=[b.title,R[b.url]&&R[b.url].t].filter(Boolean);
+  const ta=[a.title,(tmnRc(a.url,a.pid)||{}).t].filter(Boolean),tb=[b.title,(tmnRc(b.url,b.pid)||{}).t].filter(Boolean);
   if(!ta.length||!tb.length)return false;
   /* far apart in time is a new development, not a repeat */
   if(a.at&&b.at&&Math.abs(a.at-b.at)>4*864e5)return false;
@@ -529,7 +529,7 @@ function tmnStories(Ls){const ids=[];Ls.forEach(c=>{if(TMN.lg!=='all'&&c.key!==T
    scare" stories about healthy players, and stories the recap read as something else (a trade, a game, a team
    story, old news) or as fluff, even when an injury word is in the headline. */
 const TMN_INJ_NOT=['trade','game','team','news','disc'];
-function tmnRealInj(x){const rc=tmnRecaps()[x.url];if(rc&&(rc.fluff||TMN_INJ_NOT.includes(rc.k)))return false;
+function tmnRealInj(x){const rc=tmnRc(x.url,x.pid);if(rc&&(rc.fluff||TMN_INJ_NOT.includes(rc.k)))return false;
   return !!stOf(x.pid)||TMN_BIG_INJ.test((x.title||'')+' '+String(x.desc||'').slice(0,300))}
 function tmnPickStories(all){const per={},ok=x=>(per[x.pid]=(per[x.pid]||0)+1)<=3,hurt=x=>stOf(x.pid)?1:0;
   const inj=all.filter(x=>x.kind==='inj'&&tmnRealInj(x)).sort((a,b)=>hurt(b)-hurt(a)||b.at-a.at).filter(ok).slice(0,17);
@@ -664,7 +664,7 @@ function tmnBundle(list){const by=new Map(),out=[];
   list.forEach(e=>{const k=tmnBundleKey(e);if(!k){out.push(e);return}const g=by.get(k);if(g){g.push(e);return}const a=[e];by.set(k,a);out.push(a)});
   return out.map(x=>{if(!Array.isArray(x))return x;if(x.length===1)return x[0];
     const lead=x.find(e=>e.type==='minj')||x.find(e=>e.url&&!e.pay)||x[0];
-    return {...lead,more:x.filter(e=>e!==lead&&e.url).map(e=>({url:e.pay?'':e.url,t:(tmnRecaps()[e.url]||{}).t||e.title,o:tmnSrcOf(e),vid:e.type==='vid'}))}})}
+    return {...lead,more:x.filter(e=>e!==lead&&e.url).map(e=>({url:e.pay?'':e.url,t:(tmnRc(e.url,e.pid)||{}).t||e.title,o:tmnSrcOf(e),vid:e.type==='vid'}))}})}
 function tmnMore(x){const m=(x.more||[]).filter(a=>a.t);if(!m.length)return '';const show=m.slice(0,2),rest=m.length-show.length;
   return `<ul class="tmn-more">${show.map(a=>`<li>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">`:'<span>'}<b>${esc(a.o||'')}</b>${esc(a.t)}${a.vid?' <i>video</i>':''}${a.url?'</a>':'</span>'}</li>`).join('')}${rest>0?`<li class="tmn-more-n">+${rest} more ${rest===1?'story':'stories'}</li>`:''}</ul>`}
 /* day headers for the timeline */
@@ -708,11 +708,13 @@ function tmnRankCard(e){const p=byId[e.pid];if(!p)return '';const one=e.type==='
 /* recaps: each story's biggest takeaway as its title plus a few key points, written once per story by /api/news */
 const TMN_RC_LS='tm-news-recap-v7';try{['v2','v3','v4','v5','v6'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v7: only from stories the server found itself */
 function tmnRecaps(){if(TMN.rc)return TMN.rc;try{TMN.rc=JSON.parse(localStorage.getItem(TMN_RC_LS)||'null')}catch(e){}TMN.rc=TMN.rc||{};return TMN.rc}
+/* one story can be about two players, so a summary belongs to the story and the player */
+const tmnRcKey=(url,pid)=>url+'|'+pid,tmnRc=(url,pid)=>tmnRecaps()[tmnRcKey(url,pid)];
 async function tmnLoadRecaps(list){const R=tmnRecaps();TMN.rcTried=TMN.rcTried||new Set();
-  const todo=list.filter(x=>(x.type==='art'||x.type==='lg'||x.type==='trade')&&x.url&&(!R[x.url]||tmnRcPts(R[x.url]).length<(R[x.url].pts||[]).length)&&!TMN.rcTried.has(x.url)).slice(0,30);if(!todo.length||TMN.rcBusy)return;
-  TMN.rcBusy=true;todo.forEach(x=>TMN.rcTried.add(x.url));
+  const todo=list.filter(x=>(x.type==='art'||x.type==='lg'||x.type==='trade')&&x.url&&(k=>(!R[k]||tmnRcPts(R[k]).length<(R[k].pts||[]).length)&&!TMN.rcTried.has(k))(tmnRcKey(x.url,x.pid))).slice(0,30);if(!todo.length||TMN.rcBusy)return;
+  TMN.rcBusy=true;todo.forEach(x=>TMN.rcTried.add(tmnRcKey(x.url,x.pid)));
   try{const r=await fetch('/api/news?recap=1',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({items:todo.map(x=>{const p=byId[x.pid];return {u:x.url,n:p&&p.n,t:p&&p.t,title:x.title,desc:x.desc||'',pay:!!x.pay,sg:x.sg||'',...(x.type==='trade'||x.kind==='trade'?{f:'trade'}:{})}})})});
+      body:JSON.stringify({items:todo.map(x=>{const p=byId[x.pid];return {k:tmnRcKey(x.url,x.pid),u:x.url,n:p&&p.n,t:p&&p.t,title:x.title,desc:x.desc||'',pay:!!x.pay,sg:x.sg||''}})})});
     const j=r.ok?await r.json():null;
     if(j&&j.items&&Object.keys(j.items).length){Object.assign(R,j.items);
       const keys=Object.keys(R);if(keys.length>400)keys.slice(0,keys.length-400).forEach(k=>delete R[k]);
@@ -835,10 +837,10 @@ function tmnLeagueNews(Ls,picked){const raw=TMN.lgn&&TMN.lgn.items;if(!raw||!raw
     if(!pid){const h=normT(String(a.desc||'').slice(0,220));const hit=L.filter(([n])=>wordIn(h,n)).sort((x,y)=>rk(x[1])-rk(y[1]))[0];if(hit)pid=hit[1]}
     if(!pid||(a.kind==='inj'&&rk(pid)>150)||(a.kind!=='trade'&&rk(pid)>220)||out.some(o=>o.pid===pid&&o.g===tmnLgGrp(a.kind)))return;
     /* an injury card is only for the player's own injury: not someone else's mentioned in his story, and not when the recap read it as something else */
-    if(a.kind==='inj'){const rc=tmnRecaps()[a.url];if(!lgInjHis(a.title,a.desc,byId[pid].n)||(rc&&['game','team','news','disc'].includes(rc.k)))return}
+    if(a.kind==='inj'){const rc=tmnRc(a.url,pid);if(!lgInjHis(a.title,a.desc,byId[pid].n)||(rc&&['game','team','news','disc'].includes(rc.k)))return}
     const g=tmnLgGrp(a.kind),kd=g==='move'?lgKind(a.title,a.desc,[byId[pid].n],a.at):a.kind;
     /* nothing a manager needs: a celebration story, or one the recap read as pure color */
-    if(g==='move'){const rc=tmnRecaps()[a.url];if((rc&&rc.fluff&&kd!=='move')||(['game','team','news'].includes(kd)&&TMN_CELEB.test(a.title||'')))return}
+    if(g==='move'){const rc=tmnRc(a.url,pid);if((rc&&rc.fluff&&kd!=='move')||(['game','team','news'].includes(kd)&&TMN_CELEB.test(a.title||'')))return}
     const x={type:'lg',k:'lg:'+a.url,g,kind:kd,pid,yours:mine.has(pid),title:a.title,desc:a.desc,url:a.url,outlet:a.outlet,img:a.img,at,leagues:[],pay:!!a.pay,sg:a.sg};
     if((picked||[]).some(o=>tmnSameStory(o,x))||out.some(o=>tmnSameStory(o,x)))return;
     seen.add(a.url);out.push(x)});
@@ -921,7 +923,7 @@ function tmnStoryShell({x,p,cls,tone,lbl,right,body,link,pay,vid,inj}){const io=
     <div class="tmn-ev-card"><div class="tmn-ev-top"><span class="tmn-kick">${io?tmnInjLbl(inj):`<span class="tmn-lbl ${tone}">${lbl}</span>`}${src?`<span class="tmn-src">${src}${link&&!pay?' <i aria-hidden="true">↗</i>':''}</span>`:''}</span>${right||''}</div>
       <div class="tmn-ev-main"><div class="tmn-b-av">${av(p)}${tmnInjBadge(inj)}</div><div class="tmn-ev-txt">${body}${more}</div>
         ${x.img?`<span class="tmn-sthumb${vid?' vid':''}"><img src="${esc(x.img)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.remove()">${vid?'<span class="vplay" aria-hidden="true"></span>':''}</span>`:''}</div></div>${link&&!pay?'</a>':'</article>'}`}
-function tmnTradeCard(x){const p=byId[x.pid];if(!p)return '';const rc=x.url&&tmnRecaps()[x.url];
+function tmnTradeCard(x){const p=byId[x.pid];if(!p)return '';const rc=x.url&&tmnRc(x.url,x.pid);
   const route=`<span class="tmn-tr-route">${x.from?`<b>${esc(x.from)}</b><i aria-hidden="true">→</i>`:'<i aria-hidden="true">→</i>'}<b>${esc(x.to)}</b></span>`;
   /* yours: a louder card, and it says plainly that he's still on your roster */
   const tn=typeof teamName==='function'?'the '+teamName(x.to):x.to,mv=x.how==='move';
@@ -931,10 +933,10 @@ function tmnTradeCard(x){const p=byId[x.pid];if(!p)return '';const rc=x.url&&tmn
     right:`<span class="tmn-right">${route}${x.yours?'':tmnOwnChip(x)}</span>`,body,link:!!x.url,pay:!!(x.url&&x.pay)})}
 /* the label: the recap's own read of the story when it has one (it read the whole thing), else the keyword guess */
 const TMN_RC_K=['move','disc','game','team','news','inj','role'];   /* never 'trade': a trade label needs a verified trade */
-function tmnLeagueCard(x){const p=byId[x.pid],rc=tmnRecaps()[x.url],kind=x.g==='move'&&rc&&TMN_RC_K.includes(rc.k)?rc.k:x.kind,[lbl,tone]=TMN_LGK[kind]||['News','muted'];
+function tmnLeagueCard(x){const p=byId[x.pid],rc=tmnRc(x.url,x.pid),kind=x.g==='move'&&rc&&TMN_RC_K.includes(rc.k)?rc.k:x.kind,[lbl,tone]=TMN_LGK[kind]||['News','muted'];
   return tmnStoryShell({x,p,cls:'tmn-lgn'+(rc?' recap':''),tone,lbl,right:tmnOwnChip(x),body:tmnBodyOf(p,x,rc,''),link:true,pay:!!x.pay,inj:kind==='inj'?tmnInjMark(x.pid):null})}
 /* a story or a video: the whole card is the link */
-function tmnStoryCard(x){const p=byId[x.pid],inj=x.kind==='inj',vid=x.type==='vid',tone=inj?'warn':'muted',rc=tmnRecaps()[x.url],st=stOf(x.pid);
+function tmnStoryCard(x){const p=byId[x.pid],inj=x.kind==='inj',vid=x.type==='vid',tone=inj?'warn':'muted',rc=tmnRc(x.url,x.pid),st=stOf(x.pid);
   const lbl=vid?(inj?'Injury video':'Video'):inj?(st?'Injury update':'Health'):'Role & usage',im=inj?tmnInjMark(x.pid,st):null;
   return tmnStoryShell({x,p,cls:(vid?'vid':'')+(rc?' recap':''),tone,lbl,right:st&&!tmnInjOut(im)?`<span class="tmn-stb">${esc(ST_LABEL[st]||st)}</span>`:'',body:tmnBodyOf(p,x,rc,''),link:true,pay:!!(x.pay&&!vid),vid,inj:im})}
 /* the clip that shows a play: a link out to ESPN or YouTube */
@@ -950,7 +952,7 @@ function tmnInjCard(x,arts){const p=byId[x.id],n=NOTES[x.id],sev=tmnSev(x.s),out
   const what=p.inj&&!(n&&n.note&&n.note.includes(p.inj))?p.inj:'';
   const when=gm&&gm.start&&gm.state==='pre'?`Kicks off ${new Date(gm.start).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})} ${tmnVs(gm)}`:'';
   const scored=gm&&gm.state!=='pre'&&LIVEST[x.id]?`${f1(tmnPts(x.id,x.L[0].c.sc))} pts ${gm.state==='post'?'final':'so far'}`:'';
-  const stories=(arts&&arts.length?arts.map(a=>({title:(tmnRecaps()[a.url]||{}).t||a.title,url:a.pay?'':a.url,at:a.at,outlet:a.pay?a.outlet+' (subscribers)':a.outlet})):typeof playerNews==='function'?playerNews(p).map(a=>({...a,outlet:'ESPN'})):[]).slice(0,2);
+  const stories=(arts&&arts.length?arts.map(a=>({title:(tmnRc(a.url,p.id)||{}).t||a.title,url:a.pay?'':a.url,at:a.at,outlet:a.pay?a.outlet+' (subscribers)':a.outlet})):typeof playerNews==='function'?playerNews(p).map(a=>({...a,outlet:'ESPN'})):[]).slice(0,2);
   const op=typeof OPPS!=='undefined'?OPPS.filter(o=>o.from===x.id).sort((a,b)=>b.dp-a.dp)[0]:null;
   return `<article class="tmn-ev tone-${tone} flat tmn-inj tap" data-ncard="${p.id}"><div class="tmn-ev-card"><div class="tmn-ev-top"><span class="tmn-lbl ${tone}">${esc(ST_LABEL[x.s]||x.s)}</span>${n&&n.at?`<span class="tmn-upd">Updated ${tmnWhen(Date.parse(n.at))}</span>`:''}</div>
     <div class="tmn-ev-main"><div class="tmn-b-av">${av(p)}${tmnInjBadge(tmnInjMark(x.id,x.s))}</div><div class="tmn-ev-txt"><h3>${esc(head)}</h3>${what?`<p>${esc(what)}</p>`:''}${n&&n.note?`<p class="tmn-note">${esc(n.note)}</p>`:''}${when||scored?`<p>${esc(scored||when)}</p>`:''}

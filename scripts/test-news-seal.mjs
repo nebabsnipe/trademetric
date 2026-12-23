@@ -17,7 +17,7 @@ const news = (await import('../api/news.js')).default;
 const call = async (query, body, ip = '1.1.1.1') => { let out, st; const res = { setHeader() {}, status(c) { st = c; return this; }, json(x) { out = x; return this; }, end() { return this; }, on() {}, once() {}, getHeader() {} };
   await news({ method: body ? 'POST' : 'GET', query, body, headers: { 'x-forwarded-for': ip, host: 'localhost' }, url: '/api/news' }, res); return { st, out }; };
 let bad = 0; const ok = (name, c, extra = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + name + (c ? '' : ' ' + extra)); if (!c) bad++; };
-const ask = async (item, ip) => { const a = ai.length, s = Object.keys(saved).length, r = await call({ recap: '1' }, { items: [item] }, ip); return { ai: ai.length - a, saved: Object.keys(saved).length - s, got: Object.keys(r.out.items).length, st: r.st, prompt: ai[ai.length - 1] }; };
+const ask = async (item, ip) => { const a = ai.length, s = Object.keys(saved).length, r = await call({ recap: '1' }, { items: [item] }, ip); return { ai: ai.length - a, saved: Object.keys(saved).length - s, got: Object.keys(r.out.items).length, items: r.out.items, st: r.st, prompt: ai[ai.length - 1] }; };
 
 const feed = await call({ feed: `${STAR}|${TEAM}|${POS}|i` }); const st = feed.out.items[0];
 ok('the server hands out a real story with a seal', st && st.sg && st.sg.length > 30, JSON.stringify(feed.out).slice(0, 300));
@@ -38,7 +38,7 @@ ok('the facts about him come from our own data', /What we know about him[^\n]*Se
 const again = await ask({ u: st.url, n: STAR, title: 'anything', desc: '' }, '2.2.2.2');
 ok('a saved summary still loads for everyone, with no AI call', again.ai === 0 && again.got === 1);
 if (MOVED) { const { seal } = await import('../api/_story.js'), s = { url: 'https://example.com/tr', title: `${MOVED[1]} traded`, desc: `${MOVED[1]} was traded on Tuesday.`, pay: false };
-  const t = await ask({ u: s.url, n: MOVED[1], t: MOVED[3], title: s.title, desc: s.desc, sg: seal(s, []), f: 'trade' }, '3.3.3.3');
+  const t = await ask({ u: s.url, n: MOVED[1], t: MOVED[3], title: s.title, desc: s.desc, sg: seal(s, []) }, '3.3.3.3');
   ok('a confirmed move is written up as a trade with the confirmed teams', t.ai === 1 && t.prompt.includes(`TRADE (${mv[1]} to ${mv[2]})`), t.prompt && t.prompt.slice(-300)); }
 for (let i = 0; i < 45; i++) await ask({ u: 'https://example.com/z' + i, n: STAR, title: 'x', desc: '' }, '9.9.9.9');
 const { seal } = await import('../api/_story.js'), s2 = { url: 'https://example.com/late', title: `${STAR} returns`, desc: `${STAR} returns to practice.`, pay: false };
@@ -49,6 +49,8 @@ ok('while other visitors are unaffected', (await ask({ u: s2.url, n: STAR, title
   const a = await ask(body(OTHER), '4.4.4.4'), b = await ask(body(STAR), '5.5.5.5'); ok('one story about two players: each gets his own summary', a.ai === 1 && b.ai === 1 && b.prompt.includes('Player: ' + STAR), b.prompt && b.prompt.slice(-300)); }
 if (MOVED) { const { seal } = await import('../api/_story.js'), s4 = { url: 'https://example.com/guard', title: `${MOVED[1]} ruled out with a knee injury`, desc: `${MOVED[1]} will miss Sunday. Earlier in the day the team acquired a veteran guard.`, pay: false };
   const t = await ask({ u: s4.url, n: MOVED[1], t: MOVED[3], title: s4.title, desc: s4.desc, sg: seal(s4, []), f: 'trade' }, '6.6.6.6'); ok('a story that mentions someone else\'s deal is never written up as his trade', t.ai === 1 && !/· TRADE/.test(t.prompt), t.prompt && t.prompt.slice(-300)); }
+{ const s5 = { url: 'https://example.com/both', title: `${STAR} and ${OTHER} both hurt`, desc: `${STAR} and ${OTHER} left the game.`, pay: false }, sg = seal(s5, []), it = n => ({ k: 'key-' + n, u: s5.url, n, title: s5.title, desc: s5.desc, sg });
+  const r = await call({ recap: '1' }, { items: [it(STAR), it(OTHER)] }, '7.7.7.7'); ok('two players, one story, one request: both summaries come back under their own names', !!r.out.items['key-' + STAR] && !!r.out.items['key-' + OTHER], JSON.stringify(r.out).slice(0, 200)); }
 /* the "is it about him" check, the same text on the server and the page */
 { const cut = f => { const s = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); return s.slice(s.indexOf('/* TRADESAYS-START'), s.indexOf('/* TRADESAYS-END */')); }, A = cut('../api/news.js'), B = cut('../js/news.js');
   ok('the trade wording check is the same in api/news.js and js/news.js', A.length > 500 && A === B);
