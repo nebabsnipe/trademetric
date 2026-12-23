@@ -1,5 +1,5 @@
 {"season":2026,"week":16,"fields":["id","pos","status","ppr","half","std"],"teams":{
-"ARI":{"opp":"NO","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"ARI":{"opp":"NO","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["trey-mcbride","TE","",15.4,12.3,9.2],
 ["carson-beck","QB","",12.5,12.5,12.5],
 ["harrison-wallace-iii","WR","",10.7,8.7,6.7],
@@ -32,7 +32,7 @@
 ["teagan-quitoriano","TE","IR",0,0,0],
 ["tip-reiman","TE","PUP",0,0,0],
 ["trey-benson","RB","IR",0,0,0]]},
-"ATL":{"opp":"TB","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"ATL":{"opp":"TB","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["bijan-robinson","RB","Q",17.1,15.7,14.2],
 ["drake-london","WR","O",13.1,10.8,8.6],
 ["daniel-jones","QB","",11.2,11.2,11.2],
@@ -61,7 +61,7 @@
 ["jam-miller","RB","O",0,0,0],
 ["michael-penix-jr","QB","IR",0,0,0],
 ["trey-sermon","RB","IR",0,0,0]]},
-"BAL":{"opp":"CLE","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"BAL":{"opp":"CLE","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["zay-flowers","WR","",14.7,12.1,9.4],
 ["derrick-henry","RB","",14.3,13.4,12.5],
 ["jacoby-brissett","QB","",12.3,12.3,12.3],
@@ -89,7 +89,7 @@
 ["rashod-bateman","WR","O",0,0,0],
 ["skylar-thompson","QB","IR",0,0,0],
 ["tyler-huntley","QB","IR",0,0,0]]},
-"BUF":{"opp":"DEN","home":0,"kickoff":"2026-12-25T21:30:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"BUF":{"opp":"DEN","home":0,"kickoff":"2026-12-25T21:30:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["josh-allen","QB","",21.7,21.7,21.7],
 ["james-cook","RB","",16.5,15.8,15.1],
 ["dj-moore","WR","",13.3,11.2,9.1],
@@ -114,7 +114,7 @@
 ["kyle-allen","QB","",0,0,0],
 ["skyler-bell","WR","O",0,0,0],
 ["trent-sherfield","WR","",0,0,0]]},
-"CAR":{"opp":"PIT","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"CAR":{"opp":"PIT","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["chuba-hubbard","RB","",18.8,17.3,15.7],
 ["bryce-young","QB","",15.5,15.5,15.5],
 ["tetairoa-mcmillan","WR","",14.3,11.9,9.4],
@@ -141,7 +141,7 @@
 ["haynes-king","QB","O",0,0,0],
 ["ja-seem-reed","WR","",0,0,0],
 ["xavier-legette","WR","IR",0,0,0]]},
-"CHI":{"opp":"GB","home":1,"kickoff":"2026-12-25T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"CHI":{"opp":"GB","home":1,"kickoff":"2026-12-25T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["caleb-williams","QB","",18.5,18.5,18.5],
 ["d-andre-swift","RB","",14.7,13.3,11.9],
 ["luther-burden-iii","WR","",13.6,11.3,8.9],
@@ -170,7 +170,7 @@
 ["nikola-kalinic","TE","IR",0,0,0],
 ["stephen-carlson","TE","IR",0,0,0],
 ["zavier-scott","RB","IR",0,0,0]]},
-"CIN":{"opp":"IND","home":0,"kickoff":"2026-12-26T21:30:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"CIN":{"opp":"IND","home":0,"kickoff":"2026-12-26T21:30:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["joe-burrow","QB","Q",21.1,21.1,21.1],
 ["ja-marr-chase","WR","",20.1,16.7,13.3],
 ["tee-higgins","WR","",15.4,12.8,10.3],
@@ -196,7 +196,7 @@
 ["erick-all","TE","IR",0,0,0],
 ["sean-clifford","QB","",0,0,0],
 ["tanner-hudson","TE","IR",0,0,0]]},
-"CLE":{"opp":"BAL","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"CLE":{"opp":"BAL","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["shedeur-sanders","QB","",15,15,15],
 ["harold-fannin-jr","TE","",12,9.6,7.2],
 ["kc-concepcion","WR","",11.6,9.4,7.1],
@@ -223,7 +223,7 @@
 ["dillon-gabriel","QB","",0,0,0],
 ["joe-royer","TE","PUP",0,0,0],
 ["taylen-green","QB","O",0,0,0]]},
-"DAL":{"opp":"JAX","home":1,"kickoff":"2026-12-28T01:20:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"DAL":{"opp":"JAX","home":1,"kickoff":"2026-12-28T01:20:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["ceedee-lamb","WR","",20,16.5,13],
 ["dak-prescott","QB","",18,18,18],
 ["javonte-williams","RB","",15.4,14,12.7],
@@ -251,7 +251,7 @@
 ["princeton-fant","TE","IR",0,0,0],
 ["sam-howell","QB","",0,0,0],
 ["tyler-goodson","RB","IR",0,0,0]]},
-"DEN":{"opp":"BUF","home":1,"kickoff":"2026-12-25T21:30:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"DEN":{"opp":"BUF","home":1,"kickoff":"2026-12-25T21:30:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["bo-nix","QB","",16.1,16.1,16.1],
 ["jonah-coleman","RB","",14.4,13.4,12.3],
 ["pat-bryant","WR","",13.4,11.1,8.9],
@@ -277,7 +277,7 @@
 ["kolbe-katsis","WR","",0,0,0],
 ["lil-jordan-humphrey","WR","O",0,0,0],
 ["sam-ehlinger","QB","O",0,0,0]]},
-"DET":{"opp":"NYG","home":1,"kickoff":"2026-12-29T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"DET":{"opp":"NYG","home":1,"kickoff":"2026-12-29T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jahmyr-gibbs","RB","",26.7,24.4,22.2],
 ["jared-goff","QB","",17.7,17.7,17.7],
 ["amon-ra-st-brown","WR","O",16.7,13.7,10.7],
@@ -304,7 +304,7 @@
 ["kendrick-law","WR","IR",0,0,0],
 ["luke-altmyer","QB","",0,0,0],
 ["tom-kennedy","WR","IR",0,0,0]]},
-"GB":{"opp":"CHI","home":0,"kickoff":"2026-12-25T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"GB":{"opp":"CHI","home":0,"kickoff":"2026-12-25T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jordan-love","QB","",18.2,18.2,18.2],
 ["matthew-golden","WR","",17,14.5,11.9],
 ["christian-watson","WR","Q",16.6,14,11.5],
@@ -333,7 +333,7 @@
 ["thomas-yassmin","TE","IR",0,0,0],
 ["tucker-kraft","TE","IR",0,0,0],
 ["tyrod-taylor","QB","",0,0,0]]},
-"HOU":{"opp":"PHI","home":0,"kickoff":"2026-12-25T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"HOU":{"opp":"PHI","home":0,"kickoff":"2026-12-25T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["c-j-stroud","QB","",17.5,17.5,17.5],
 ["nico-collins","WR","",13.4,11.2,8.9],
 ["woody-marks","RB","",9.8,8.8,7.7],
@@ -364,7 +364,7 @@
 ["jaylin-noel","WR","IR",0,0,0],
 ["lewis-bond","WR","",0,0,0],
 ["noah-whittington","RB","O",0,0,0]]},
-"IND":{"opp":"CIN","home":1,"kickoff":"2026-12-26T21:30:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"IND":{"opp":"CIN","home":1,"kickoff":"2026-12-26T21:30:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jonathan-taylor","RB","",16.9,15.6,14.3],
 ["anthony-richardson","QB","",16.8,16.8,16.8],
 ["tyler-warren","TE","Q",10.9,8.6,6.4],
@@ -393,7 +393,7 @@
 ["nick-westbrook-ikhine","WR","",0,0,0],
 ["shane-buechele","QB","O",0,0,0],
 ["will-mallory","TE","IR",0,0,0]]},
-"JAX":{"opp":"DAL","home":0,"kickoff":"2026-12-28T01:20:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"JAX":{"opp":"DAL","home":0,"kickoff":"2026-12-28T01:20:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["trevor-lawrence","QB","O",17.7,17.7,17.7],
 ["bhayshul-tuten","RB","",17.2,16.1,14.9],
 ["parker-washington","WR","",16.5,14.1,11.6],
@@ -420,7 +420,7 @@
 ["trebor-pena","WR","",0.1,0.1,0.1],
 ["austin-trammell","WR","",0,0,0],
 ["carter-bradley","QB","",0,0,0]]},
-"KC":{"opp":"SF","home":1,"kickoff":"2026-12-27T21:25:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"KC":{"opp":"SF","home":1,"kickoff":"2026-12-27T21:25:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["kenneth-walker-iii","RB","",18.8,17.1,15.4],
 ["patrick-mahomes","QB","",15.8,15.8,15.8],
 ["travis-kelce","TE","",12.1,9.7,7.4],
@@ -451,7 +451,7 @@
 ["john-michael-gyllenborg","TE","IR",0,0,0],
 ["nate-carter","RB","",0,0,0],
 ["tyquan-thornton","WR","IR",0,0,0]]},
-"LAC":{"opp":"MIA","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"LAC":{"opp":"MIA","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["justin-herbert","QB","",16.9,16.9,16.9],
 ["ladd-mcconkey","WR","",13.7,11.4,9.2],
 ["omarion-hampton","RB","",13.6,12.6,11.7],
@@ -480,7 +480,7 @@
 ["jake-browning","QB","O",0,0,0],
 ["scott-matlock","RB","",0,0,0],
 ["trey-lance","QB","IR",0,0,0]]},
-"LAR":{"opp":"SEA","home":0,"kickoff":"2026-12-26T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"LAR":{"opp":"SEA","home":0,"kickoff":"2026-12-26T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["blake-corum","RB","",14.3,13.5,12.7],
 ["davante-adams","WR","IR",11.7,9.7,7.8],
 ["matthew-stafford","QB","",10.5,10.5,10.5],
@@ -513,7 +513,7 @@
 ["puka-nacua","WR","IR",0,0,0],
 ["terrance-ferguson","TE","IR",0,0,0],
 ["ty-simpson","QB","O",0,0,0]]},
-"LV":{"opp":"TEN","home":1,"kickoff":"2026-12-27T21:05:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"LV":{"opp":"TEN","home":1,"kickoff":"2026-12-27T21:05:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["fernando-mendoza","QB","",19.6,19.6,19.6],
 ["ashton-jeanty","RB","",17.8,15.8,13.8],
 ["brock-bowers","TE","",17.4,14.5,11.7],
@@ -538,7 +538,7 @@
 ["brett-rypien","QB","",0.1,0.1,0.1],
 ["patrick-gurd","TE","",0.1,0.1,0],
 ["roman-hemby","RB","",0.1,0.1,0.1]]},
-"MIA":{"opp":"LAC","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"MIA":{"opp":"LAC","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["malik-willis","QB","",15.1,15.1,15.1],
 ["caleb-douglas","WR","",10.9,9.2,7.5],
 ["ollie-gordon-ii","RB","O",9.9,9.3,8.6],
@@ -568,7 +568,7 @@
 ["de-von-achane","RB","IR",0,0,0],
 ["malik-washington","WR","IR",0,0,0],
 ["seydou-traore","TE","IR",0,0,0]]},
-"MIN":{"opp":"WAS","home":1,"kickoff":"2026-12-27T01:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"MIN":{"opp":"WAS","home":1,"kickoff":"2026-12-27T01:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["justin-jefferson","WR","",18.9,15.6,12.3],
 ["kirk-cousins","QB","",16.1,16.1,16.1],
 ["t-j-hockenson","TE","Q",11.8,9.3,6.9],
@@ -598,7 +598,7 @@
 ["max-brosmer","QB","O",0,0,0],
 ["michael-briscoe","WR","O",0,0,0],
 ["odell-beckham-jr","WR","",0,0,0]]},
-"NE":{"opp":"NYJ","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"NE":{"opp":"NYJ","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["rhamondre-stevenson","RB","",15.2,13.5,11.8],
 ["tommy-devito","QB","",15.1,15.1,15.1],
 ["mack-hollins","WR","",8.6,6.9,5.3],
@@ -627,7 +627,7 @@
 ["julian-hill","TE","IR",0,0,0],
 ["myles-montgomery","RB","IR",0,0,0],
 ["tanner-conner","TE","O",0,0,0]]},
-"NO":{"opp":"ARI","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"NO":{"opp":"ARI","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["spencer-rattler","QB","",16.9,16.9,16.9],
 ["chris-olave","WR","",15.1,12.6,10.2],
 ["travis-etienne","RB","",13.7,12.6,11.4],
@@ -658,7 +658,7 @@
 ["ty-chandler","RB","IR",0,0,0],
 ["tyler-shough","QB","O",0,0,0],
 ["zach-wilson","QB","",0,0,0]]},
-"NYG":{"opp":"DET","home":0,"kickoff":"2026-12-29T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"NYG":{"opp":"DET","home":0,"kickoff":"2026-12-29T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["malik-nabers","WR","",15.7,12.8,9.8],
 ["j-j-mccarthy","QB","",15.3,15.3,15.3],
 ["isaiah-likely","TE","",14.2,11.5,8.8],
@@ -689,7 +689,7 @@
 ["jake-haener","QB","",0,0,0],
 ["jaxson-dart","QB","IR",0,0,0],
 ["lajohntay-wester","WR","O",0,0,0]]},
-"NYJ":{"opp":"NE","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"NYJ":{"opp":"NE","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["geno-smith","QB","",15.2,15.2,15.2],
 ["garrett-wilson","WR","",13.4,11.1,8.8],
 ["breece-hall","RB","",12.2,11,9.8],
@@ -716,7 +716,7 @@
 ["jamaal-pritchett","WR","",0,0,0],
 ["malik-mcclain","WR","",0,0,0],
 ["will-levis","QB","",0,0,0]]},
-"PHI":{"opp":"HOU","home":1,"kickoff":"2026-12-25T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"PHI":{"opp":"HOU","home":1,"kickoff":"2026-12-25T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["devonta-smith","WR","Q",14.1,11.6,9.1],
 ["tanner-mckee","QB","",10.1,10.1,10.1],
 ["saquon-barkley","RB","O",9.3,8.8,8.2],
@@ -745,7 +745,7 @@
 ["dontayvion-wicks","WR","IR",0,0,0],
 ["jalen-hurts","QB","IR",0,0,0],
 ["johnny-wilson","WR","IR",0,0,0]]},
-"PIT":{"opp":"CAR","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"PIT":{"opp":"CAR","home":1,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jaylen-warren","RB","",13.6,12.6,11.5],
 ["will-howard","QB","",11.9,11.9,11.9],
 ["rico-dowdle","RB","",10.1,9.2,8.3],
@@ -775,7 +775,7 @@
 ["drew-allar","QB","O",0,0,0],
 ["mason-rudolph","QB","O",0,0,0],
 ["travis-homer","RB","IR",0,0,0]]},
-"SEA":{"opp":"LAR","home":1,"kickoff":"2026-12-26T01:15:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"SEA":{"opp":"LAR","home":1,"kickoff":"2026-12-26T01:15:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jaxon-smith-njigba","WR","",21.2,18,14.7],
 ["sam-darnold","QB","",13,13,13],
 ["zach-charbonnet","RB","O",12.3,11.4,10.4],
@@ -807,7 +807,7 @@
 ["montorie-foster-jr","WR","",0,0,0],
 ["nick-mullens","QB","O",0,0,0],
 ["robbie-ouzts","RB","IR",0,0,0]]},
-"SF":{"opp":"KC","home":0,"kickoff":"2026-12-27T21:25:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"SF":{"opp":"KC","home":0,"kickoff":"2026-12-27T21:25:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["christian-mccaffrey","RB","",19.1,16.9,14.7],
 ["brock-purdy","QB","",19,19,19],
 ["george-kittle","TE","",13.4,11,8.7],
@@ -838,7 +838,7 @@
 ["jake-tonges","TE","IR",0,0,0],
 ["kurtis-rourke","QB","O",0,0,0],
 ["ricky-pearsall","WR","IR",0,0,0]]},
-"TB":{"opp":"ATL","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"TB":{"opp":"ATL","home":0,"kickoff":"2026-12-27T18:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["baker-mayfield","QB","",15.2,15.2,15.2],
 ["bucky-irving","RB","O",15,13.5,12.1],
 ["sean-tucker","RB","",13.5,12.8,12.1],
@@ -864,7 +864,7 @@
 ["easton-stick","QB","O",0,0,0],
 ["kameron-johnson","WR","O",0,0,0],
 ["kenny-gainwell","RB","IR",0,0,0]]},
-"TEN":{"opp":"LV","home":0,"kickoff":"2026-12-27T21:05:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"TEN":{"opp":"LV","home":0,"kickoff":"2026-12-27T21:05:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["tony-pollard","RB","",20,18.4,16.8],
 ["cam-ward","QB","",19.2,19.2,19.2],
 ["carnell-tate","WR","O",13.1,10.9,8.7],
@@ -893,7 +893,7 @@
 ["kalel-mullings","RB","",0,0,0],
 ["tyjae-spears","RB","IR",0,0,0],
 ["wan-dale-robinson","WR","IR",0,0,0]]},
-"WAS":{"opp":"MIN","home":0,"kickoff":"2026-12-27T01:00:00Z","saved":"2026-12-23T07:18:27Z","players":[
+"WAS":{"opp":"MIN","home":0,"kickoff":"2026-12-27T01:00:00Z","saved":"2026-12-23T07:37:27Z","players":[
 ["jayden-daniels","QB","Q",14.2,14.2,14.2],
 ["stefon-diggs","WR","Q",10.7,8.5,6.3],
 ["jacory-croskey-merritt","RB","Q",9,8.4,7.8],
