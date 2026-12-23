@@ -224,7 +224,7 @@ function tradeSays(title, desc, name, day) {
   const M = 'january|february|march|april|may|june|july|august|september|october|november|december'.split('|')[+String(day || '').slice(5, 7) - 1] || '-', now = s => s.replace(new RegExp('\\bin ' + M + '\\b', 'g'), '');
   const says = s => YES.some(re => re.test(s)) && !NO.test(s) && !OLD.test(now(s)) && !other(s) && !years(s).some(y => y < year);
   if (nz(title).split('|').some(s => /\btrad(?:e|es|ed|ing)\b/.test(s) && says(s)) && !/\b(?:waivers?|waived|claim\w*)\b/.test(nz(title))) return true;   // the headline itself says he was traded: other deals further down don't matter
-  if (T.split('|').some(s => /\b(?:waivers?|waived|claim\w*|practice squads?|free agents?|free agency|poach\w*)\b/.test(s) || (/\b(?:re ?)?sign(?:s|ed|ing|ings)?\b/.test(s) && !years(s).length))) return false;
+  if (T.split('|').some(s => /\b(?:waivers?|waived|claim\w*|practice squads?|free agents?|free agency|poach\w*)\b/.test(s) || (/\b(?:re ?)?sign(?:s|ed|ing|ings)?\b/.test(s) && !(years(s).length && years(s).every(y => y < year))))) return false;
   return T.split('|').some(says);
 }
 /* TRADESAYS-END */
