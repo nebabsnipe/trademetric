@@ -41,7 +41,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 
 ## Offseason mode
 - Offseason is the default/baseline state. Connecting an active league unlocks the in-season trade analyzer and live updates.
-- After a league's season ends, accounts auto-switch to offseason mode (owner said about a week; `docs/offseason-mode-plan.md` says 10 days). A season recap ("wrapped") event happens when leagues end.
+- After a league's season ends, accounts auto-switch to offseason mode (7 days after the league's last playoff week; `TMO_OFF_DAYS` in `js/offseason.js`). A season recap ("wrapped") event happens when leagues end.
 - The top nav shows all premium tabs; clicking one requires sign-in.
 - Offseason TM Score blends expert consensus, ADP and the TradeMetric opportunity score. The weights live in `TMO_W` in `js/offseason.js` (on the `offseason-main` branch). **Never write the weights on the site or in docs** — this repo is public.
 - The ranking model should also factor in reports (team usage talk, likely backfield additions, etc.), not just stats.
