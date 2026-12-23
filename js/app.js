@@ -1682,7 +1682,7 @@ const Phi=z=>.5*(1+erf(z/Math.SQRT2));
 const pct=x=>Math.round(x*100)+'%';
 /* Chance to win a matchup. It only reads 100% (or 0%) once the result is locked: every starter on both sides has
    finished his game. Until then it stays between 1% and 99%, however lopsided the projection is. */
-const wkOpen=ids=>!(LIVE&&LIVE.week===WEEK&&LIVE.games)||ids.some(id=>{const p=byId[id],g=p&&LIVE.games[p.t];return g&&g.state!=='post'});
+const wkOpen=ids=>!(LIVE&&LIVE.week===WEEK&&LIVE.games)||ids.some(id=>{const p=byId[id],g=p&&LIVE.games[p.t];return g?g.state!=='post':!!(p&&OPP[p.t]&&OPP[p.t][WEEK])});   /* a game missing from the scores feed counts as not played yet */
 function winP(d,sd,ids,w){if(w===WEEK&&!wkOpen(ids))return d>0?1:d<0?0:.5;return Math.min(.99,Math.max(.01,Phi(d/(sd||1))))}
 const lineP=(A,B,w)=>winP(A.m-B.m,Math.sqrt(A.sd**2+B.sd**2),[...A.lu.slots,...B.lu.slots].filter(x=>x.p).map(x=>x.p.id),w);
 const wpPct=p=>(p>=1?100:p<=0?0:Math.min(99,Math.max(1,Math.round(p*100))))+'%';
@@ -1722,10 +1722,12 @@ function simulate(over,keepNow){
   const PT=(S.real&&S.real.playoffTeams)||(ids.length>=10?6:ids.length>=6?4:2),P=Math.min(PT,ids.length),BP=P>=6?6:P>=4?4:2,out={P,P0,samples:[]};ids.forEach(t=>out[t]={wins:0,playoff:0,bye:0,title:0,seed:ids.map(()=>0),need:[]});
   /* playoff rounds: the last one in Week 17, or later if the regular season runs long (15+ weeks), never before it ends */
   const R1=Math.max(BP===6?15:BP===4?16:17,REG_WEEKS+1),RL=R1+(BP===6?2:BP===4?1:0);
-  ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED,R1-1)+1;w<=Math.max(17,RL);w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,null)});
+  /* a real bracket can run into Week 18 */
+  const PQ=poNow(),LW=Math.max(17,RL,...(PQ?Object.values(PQ.tree).flatMap(g=>g.wks):[]).map(w=>Math.min(18,w)));
+  ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED,R1-1)+1;w<=LW;w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,PQ&&!over&&w===WEEK?t:null)});   /* this week's playoff game is played with the lineups that are really set and the points so far, like the matchup card, so title odds can't beat the chance to win this week */
   const r=mulberry32(90210);let spare=null;
   const z=()=>{if(spare!==null){const x=spare;spare=null;return x}let u=0;while(u===0)u=r();const v=r(),m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)};
-  const W1=P0+1,swing={},me0=S.me,PQ=poNow();
+  const W1=P0+1,swing={},me0=S.me;
   if(PQ){poSim(PQ,out,ids,M,rec,z,over);SIM_CACHE[key]=out;return out}
   const play=(a,b,w)=>M[a][w].m+M[a][w].sd*z()>=M[b][w].m+M[b][w].sd*z()?a:b;
   for(let s=0;s<N_SIM;s++){const W={},PF={},traj=s<5?{[P0]:{}}:null;ids.forEach(t=>{W[t]=rec[t].w+rec[t].t/2;PF[t]=rec[t].pf;if(traj)traj[P0][t]=W[t]});

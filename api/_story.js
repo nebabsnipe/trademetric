@@ -34,9 +34,13 @@ export function openSeal(sg, x) {
 }
 
 /* ---------- what we know about a player, from last night's data ---------- */
-let NFL = null, NFL_AT = 0;
-async function nfl(host) {
+let NFL = null, NFL_AT = 0, LOADING = null;
+/* thirty stories can ask at once: they all wait for the same load */
+function nfl(host) {
   if (NFL && Date.now() - NFL_AT < 6 * 3600e3) return NFL;
+  return LOADING = LOADING || loadNfl(host).finally(() => { LOADING = null; });
+}
+async function loadNfl(host) {
   let d = null;
   try { d = JSON.parse(await readFile(new URL('../data/nfl.json', import.meta.url), 'utf8')); } catch {}
   if (!d && host) { try { const r = await fetch(`https://${host}/data/nfl.json`); if (r.ok) d = await r.json(); } catch {} }
