@@ -1,5 +1,5 @@
 -- TradeMetric takes: one AI-written take and role outlook per player (api/take.js).
--- Run this once in the Supabase SQL editor, then add SUPABASE_SERVICE_ROLE_KEY to the Vercel
+-- Run this once in the Supabase SQL editor, then add SUPABASE_SECRET_KEY to the Vercel
 -- project's environment variables (Production and Preview). Until both are done, takes are only
 -- kept in the server's memory and get rewritten whenever the server restarts.
 --

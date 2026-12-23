@@ -7,7 +7,7 @@
 //
 // Only generated when someone opens a player's panel. One take per player is kept on the server:
 //   - in memory on the warm server instance, and
-//   - in the Supabase table player_takes (supabase/takes.sql) when SUPABASE_SERVICE_ROLE_KEY is set,
+//   - in the Supabase table player_takes (supabase/takes.sql) when SUPABASE_SECRET_KEY is set,
 //     so it survives restarts. The table is also where the role outlook is stored for the opportunity model.
 // A stored take is reused until new stories about the player come in (checked at most every 6 hours),
 // or it is 7 days old.
@@ -23,7 +23,7 @@ import { API_KEY, ESPN_TEAM, collect, getText, parseRSS, parseESPN, norm, simila
 /* BETA: follows the one switch, TM_BETA_PRO in Vercel (api/_plan.js). While it is on every signed-in account counts as Pro. */
 const SUPA_URL = process.env.SUPABASE_URL || 'https://rltmfnmgbfgecbaevfvc.supabase.co';
 const SUPA_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_AFX79aKgqorAx3zgOyKatw_o_3_ERWG';
-const SUPA_SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SUPA_SERVICE = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
 const RECHECK_MS = 6 * 3600e3;      // look for new stories at most this often per player
 const MAX_AGE_MS = 7 * 864e5;       // rewrite a take after a week even with no new stories
 const PER_USER_PER_HOUR = 60;       // new takes one account can trigger per hour

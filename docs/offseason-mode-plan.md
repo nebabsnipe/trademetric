@@ -128,12 +128,10 @@ A short AI-written read on each player, shown in the breakdown panel next to the
 - **Limits:** 60 new takes per account per hour.
 - **Role outlook storage:** saved with the take in the Supabase table **`player_takes`** (`outlook` column: growing / steady / threatened). It does **not** change any score yet. Next step when ready: read it into `TM_opportunity_score`.
 
-### Setup needed for takes to be saved (not done yet)
-1. Run `supabase/takes.sql` in the Supabase SQL editor (creates `player_takes`, server-only).
-2. Add `SUPABASE_SERVICE_ROLE_KEY` to the Vercel project env vars (Production **and** Preview).
-3. Make sure `ANTHROPIC_API_KEY` (or `APIKEY1`) is set for the Preview environment too.
-
-Until 1 and 2 are done, takes work but are only kept in the server's memory, so they are rewritten after a server restart and role outlooks are not stored.
+### Setup for takes to be saved
+1. `supabase/takes.sql` (creates `player_takes`, server-only): **done 2026-12-23.**
+2. Uses the same `SUPABASE_SECRET_KEY` as everything else, already set for Production and Preview. The file used to look for a different name; fixed 2026-12-23.
+3. The AI key is set for Production only, so previews can't write new takes. First real test is after launch: open a player and check a row appears in `player_takes`.
 
 ### Not verified yet
 - The take has only been tested with mocked stories and a mocked AI reply. Real take quality on the preview (with live stories) still needs a read-through.
