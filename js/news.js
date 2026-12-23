@@ -894,9 +894,13 @@ function tradeSays(title, desc, name, day) {
   const other = s => { const a = s.trim().split(' '); return a.some((x, i) => x === last && i > 0 && !lead.test(a[i - 1])); };
   /* claimed or signed anywhere in the story: not a trade ("signed a deal in 2024" is only background) */
   const year = +String(day || '').slice(0, 4) || new Date().getFullYear(), years = s => (s.match(/\b20\d\d\b/g) || []).map(Number);
+  const OLD = /\b(?:ago|previously|originally|formerly|once|back in|earlier (?:this|in)|last (?:year|season|spring|summer|fall|winter|offseason|month|january|february|march|april|may|june|july|august|september|october|november|december)|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|releas\w*)\b/;
+  /* "in October" is only old news when our own data saw the move in another month */
+  const M = 'january|february|march|april|may|june|july|august|september|october|november|december'.split('|')[+String(day || '').slice(5, 7) - 1] || '-', now = s => s.replace(new RegExp('\\bin ' + M + '\\b', 'g'), '');
+  const says = s => YES.some(re => re.test(s)) && !NO.test(s) && !OLD.test(now(s)) && !other(s) && !years(s).some(y => y < year);
+  if (nz(title).split('|').some(s => /\btrad(?:e|es|ed|ing)\b/.test(s) && says(s)) && !/\b(?:waivers?|waived|claim\w*)\b/.test(nz(title))) return true;   // the headline itself says he was traded: other deals further down don't matter
   if (T.split('|').some(s => /\b(?:waivers?|waived|claim\w*|practice squads?|free agents?|free agency|poach\w*)\b/.test(s) || (/\b(?:re ?)?sign(?:s|ed|ing|ings)?\b/.test(s) && !years(s).length))) return false;
-  const OLD = /\b(?:ago|previously|originally|formerly|once|back in|earlier (?:this|in)|last (?:year|season|spring|summer|fall|winter|offseason|month|january|february|march|april|may|june|july|august|september|october|november|december)|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:releas|cut)\w*)\b/;
-  return T.split('|').some(s => YES.some(re => re.test(s)) && !NO.test(s) && !OLD.test(s) && !other(s) && !years(s).some(y => y < year));
+  return T.split('|').some(says);
 }
 /* TRADESAYS-END */
 const TMN_TR_WORD=/\b(traded|dealt|acquired?|acquires|acquiring)\b/i,TMN_TR_RUMOR=/\b(could|might|would|may|interest(ed)?\s+in|potential(ly)?|talks?|rumou?rs?|considering|exploring|shopping|candidates?|trade targets?|speculat\w*|eyeing|linked)\b/i;
