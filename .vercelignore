@@ -1,0 +1,11 @@
+# Claude's working files. Needed in the repo, not on the website.
+/.claude
+/.impeccable
+
+# Same as .gitignore, for deploys made from a computer with the Vercel CLI.
+raw/
+__pycache__/
+.vercel
+.env*
+node_modules/
+.DS_Store
