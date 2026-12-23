@@ -30,7 +30,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 
 ## Branches & deploys
 - `main` = live site.
-- Offseason mode work goes on the `offseason-mode` branch (Vercel preview), **not** main. It was built as a copy of the real site's code and gets merged in later.
+- Offseason mode work goes on the `offseason-main` branch (Vercel preview), **not** main. It was built as a copy of the real site's code and gets merged in later.
 
 ## Data & accounts
 - User data (news history, alerts, league data) is saved **on the server, not in the browser**, so every device gets the same state. The site should work for every user exactly as it does on the owner's machine.
@@ -43,7 +43,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 - Offseason is the default/baseline state. Connecting an active league unlocks the in-season trade analyzer and live updates.
 - After a league's season ends, accounts auto-switch to offseason mode (owner said about a week; `docs/offseason-mode-plan.md` says 10 days). A season recap ("wrapped") event happens when leagues end.
 - The top nav shows all premium tabs; clicking one requires sign-in.
-- Offseason TM Score blends expert consensus, ADP and the TradeMetric opportunity score. The weights live in `TMO_W` in `js/offseason.js` (on the `offseason-mode` branch). **Never write the weights on the site or in docs** — this repo is public.
+- Offseason TM Score blends expert consensus, ADP and the TradeMetric opportunity score. The weights live in `TMO_W` in `js/offseason.js` (on the `offseason-main` branch). **Never write the weights on the site or in docs** — this repo is public.
 - The ranking model should also factor in reports (team usage talk, likely backfield additions, etc.), not just stats.
 - Rankings player breakdown: trimmed (no depth chart or extra lines), plus a short per-player "TradeMetric take". Leave the rankings table itself as is.
 

@@ -4,7 +4,7 @@
 // Also carries the current betting lines (DraftKings via ESPN) and ESPN's injury notes,
 // which include practice participation through the week.
 
-import { sharedOn, statusTrack, statusLog } from './_shared.js';
+import { sharedOn, statusTrack, statusLog, kvGet, kvPut } from './_shared.js';
 import { withSentry } from './_sentry.js';
 
 const TEAM = { WSH: 'WAS', LA: 'LAR', JAC: 'JAX' };
@@ -87,6 +87,32 @@ function oddsOf(c) {
   return { [fix(home.team.abbreviation)]: +h.toFixed(1), [fix(away.team.abbreviation)]: +(total - h).toFixed(1), total, line: o.details || '' };
 }
 
+/* When the week's last game ended, once every game is final (otherwise null). The page keeps showing the finished
+   week (your matchup and final scores) for an hour after this before it moves on to the next week.
+   The first server to see the week finished saves the time, so every visitor and device gets the same one. Without
+   the shared store, or when nobody was looking as the game ended, it is worked out from the last kickoff instead. */
+const HR = 3600e3, doneCache = {};
+export async function weekDone(season, week, games, now = Date.now()) {
+  const gs = Object.values(games || {});
+  if (!gs.length || !gs.every(g => g.state === 'post')) return null;
+  const last = Math.max(...gs.map(g => Date.parse(g.start)).filter(Boolean));
+  if (!isFinite(last)) return null;
+  const key = `weekdone:${season}:${week}`;
+  if (doneCache[key]) return doneCache[key];
+  let at = null, saved = false;
+  if (sharedOn()) {
+    try {
+      const r = await kvGet(key);
+      if (r && r.value && +r.value.at) { at = +r.value.at; saved = true; }
+      else if (r && now < last + 4.5 * HR) { at = now; saved = !!(await kvPut(key, { at }, null)); }
+    } catch {}
+  }
+  // a game runs about three and a half hours; a saved time far from that is not trusted
+  at = at ? Math.min(Math.max(at, last + 2.5 * HR), last + 4.5 * HR) : last + 3.5 * HR;
+  if (saved || now > last + 4.5 * HR) doneCache[key] = at;   // settled: no need to ask the store again
+  return at;
+}
+
 function gameInfo(board) {
   const events = (board && (board.events || (board.leagues && board.leagues[0] && board.leagues[0].events))) || [];
   const games = {};
@@ -151,10 +177,11 @@ async function handler(req, res) {
     }
     const live = Object.values(games).some(g => g.state === 'in');
     const injLog = await injuryLog(inj, note);
+    const doneAt = await weekDone(season, week, games);
     // The page adds a time bucket to the URL (&b=...): 15 seconds while games are on, 1 minute otherwise,
     // so a cached copy is never older than that and every visitor shares the same copy.
     res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${live ? 15 : 60}`);
-    return res.status(200).json({ season, week, nflWeek: state.week, updated: new Date().toISOString(), live, games, players, injuries: inj, injAll: !!inj, notes: note, ...(injLog ? { injLog } : {}) });
+    return res.status(200).json({ season, week, nflWeek: state.week, updated: new Date().toISOString(), live, games, ...(doneAt ? { doneAt } : {}), players, injuries: inj, injAll: !!inj, notes: note, ...(injLog ? { injLog } : {}) });
   } catch (e) {
     res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(502).json({ error: 'Live data unavailable' });
