@@ -1,7 +1,7 @@
 /* Checks who can spend AI money, and how much (api/_ai_guard.js, api/ai.js, api/news.js?name=).
    Everything outside is faked: no real AI, sign-in, database or news site is called.  node scripts/test-ai-guard.mjs */
-import fs from 'node:fs';
-process.env.ANTHROPIC_API_KEY = 'test'; process.env.SUPABASE_SECRET_KEY = 'sb_' + 'secret_test'; process.env.SUPABASE_URL = 'https://supa.test'; delete process.env.TM_BETA_PRO; delete process.env.VERCEL;
+import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+process.env.ANTHROPIC_API_KEY = 'test'; const NOSTORE = process.argv[2] === 'nostore'; if (NOSTORE) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = 'sb_' + 'secret_test'; process.env.SUPABASE_URL = 'https://supa.test'; delete process.env.TM_BETA_PRO; delete process.env.VERCEL;
 const D = JSON.parse(fs.readFileSync(new URL('../data/nfl.json', import.meta.url))), [, STAR, POS, TEAM] = D.players[0], [, STAR2, , TEAM2] = D.players[1];
 let ai = 0, sent = null, kv = {}, tick = 0, store = true, authDown = false, race = 0;
 const rss = n => `<?xml version="1.0"?><rss><channel><item><title>${n} limited in practice with ankle injury</title><link>https://example.com/s</link><description>${n} was limited on Friday with an ankle injury, the team said.</description><pubDate>${new Date(Date.now() - 36e5).toUTCString()}</pubDate></item></channel></rss>`;
@@ -25,6 +25,7 @@ const run = async (h, { method = 'POST', query = {}, body, who } = {}) => { let 
 let bad = 0; const ok = (n, c, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + n + (c ? '' : '  ' + JSON.stringify(x).slice(0, 300))); if (!c) bad++; };
 const ask = (who, prompt = 'Who do I start?', images) => run(aiRoute, { who, body: { prompt, images } }), card = (name, team, who) => run(news, { method: 'GET', who, query: { name, team, pos: POS } });
 
+if (NOSTORE) { const all = await Promise.all(Array.from({ length: 320 }, (_, i) => ask('good-x' + i))); console.log(all.filter(x => x.st === 200).length, ai); process.exit(0); }
 let r = await run(aiRoute, { method: 'GET' }); ok('the page can still ask whether the AI is set up', r.st === 200 && r.out.ok === true, r);
 r = await ask(); ok('AI, signed out: refused, nothing spent', r.st === 401 && r.out.code === 'signed_out' && !r.ai, r);
 r = await ask('fake-token'); ok('AI, made-up sign-in: refused, nothing spent', r.st === 401 && !r.ai, r);
@@ -47,7 +48,9 @@ race = 99; r = await ask('good-kim'); ok('so many at once that it can\'t be coun
 { const t1 = kv['ai_use:ask'].value.total, all = await Promise.all(Array.from({ length: 12 }, (_, i) => ask('good-crowd' + i))), spent = ai; const went = all.filter(x => x.st === 200).length; ok('12 people at the same moment: every answer given was counted', kv['ai_use:ask'].value.total === t1 + went && went > 0, [went, t1, kv['ai_use:ask'].value.total]); console.log('      (' + went + ' of 12 answered)'); }
 kv['ai_use:ask'].value.total = 300; r = await ask('good-fay'); ok('AI, 300 a day for the whole site', r.st === 429 && r.out.code === 'daily_limit' && !r.ai, r);
 kv['ai_use:ask'].value.day = '2020-01-01'; r = await ask('good-fay'); ok('  and it starts again the next day', r.ai === 1 && kv['ai_use:ask'].value.total === 1, kv['ai_use:ask']);
-store = false; r = await ask('good-gus'); ok('shared store down: still works, with this server\'s own count', r.ai === 1, r); store = true;
+kv['ai_use:ask'].value = { day: '2999-01-01', total: 5, by: {} }; r = await ask('good-gil'); ok('around midnight: a late request never puts yesterday back', r.ai === 1 && kv['ai_use:ask'].value.day === '2999-01-01' && kv['ai_use:ask'].value.total === 6, kv['ai_use:ask']); delete kv['ai_use:ask'];
+store = false; r = await ask('good-gus'); ok('shared store down: the AI pauses, nothing is spent uncounted', r.st === 429 && r.out.code === 'rate_limited' && !r.ai, r);
+r = await card(STAR2, TEAM2, 'good-gus'); ok('  and player news falls back to plain headlines', r.st === 200 && !r.ai && r.out.items.length === 1, r); store = true;
 
 r = await card(STAR, TEAM); ok('player news, signed out: refused, nothing spent', r.st === 401 && !r.ai, r);
 r = await card(STAR, TEAM, 'good-hal'); ok('player news, signed in: written up', r.st === 200 && r.ai === 1 && r.out.items[0].title === 'Written up', r);
@@ -58,6 +61,8 @@ r = await card('Made Up Person', 'KC', 'good-ivy'); ok('player news, made-up nam
 kv['ai_use:news'].value.by[id('jon')] = 150; r = await card(STAR2, TEAM2, 'good-jon'); ok('player news, past the daily limit: plain headlines, nothing spent', r.st === 200 && !r.ai && r.out.items.length === 1 && r.out.items[0].ai === false, r);
 r = await card(STAR2, TEAM2, 'good-ivy'); ok('  that plain copy isn\'t handed to the next person', r.ai === 1 && r.out.items[0].title === 'Written up', r);
 r = await run(news, { method: 'GET', query: { league: '1' } }); ok('league news stays open and free', r.st === 200 && !r.ai, r);
+
+{ const c = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'nostore'], { encoding: 'utf8' }); ok('no store at all (previews): 320 people at once, exactly 300 answered', c.stdout.trim() === '300 300', c.stdout + c.stderr); }
 
 /* the page really sends the sign-in for these two, and only these two */
 const plan = fs.readFileSync(new URL('../js/plan.js', import.meta.url), 'utf8'), src = plan.slice(plan.indexOf('async function tmFetch('), plan.indexOf('/* ask the server.')), seen = [];

@@ -42,7 +42,7 @@ async function handler(req, res) {
   content.push({ type: 'text', text: prompt });
 
   const stop = await aiSpend('ask', who.id);
-  if (stop) return res.status(429).json({ code: stop === 'hour' ? 'rate_limited' : 'daily_limit', error: AI_LIMIT_TXT[stop] });
+  if (stop) return res.status(429).json({ code: stop === 'you' || stop === 'site' ? 'daily_limit' : 'rate_limited', error: AI_LIMIT_TXT[stop] });
 
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
