@@ -5,6 +5,7 @@ on:
     - cron: "17 13 * * *"   # every day, about 6am Arizona time
     - cron: "17 7,10,16,19 * * 2"   # Tuesdays after Monday night: midnight, 3am, 9am and noon Arizona time
     - cron: "17 7,10 * * 1,5"   # after Sunday night and Thursday night games: midnight and 3am Arizona time, Monday and Friday
+    - cron: "47 3,6,9,12 * * 0,4,5,6"   # game days: several tries before the first kickoff, because GitHub often starts hours late
   workflow_dispatch:         # lets you run it by hand from the Actions tab
 
 permissions:
@@ -22,10 +23,15 @@ jobs:
       - run: python scripts/update_data.py
       - run: python scripts/yt_channels.py || true
       - run: python scripts/market.py || true
+      - name: Save this week's projections before kickoff
+        run: node scripts/save_projections.mjs
+        continue-on-error: true   # never holds up the data update below
+        timeout-minutes: 5
       - name: Commit if the data changed
         run: |
           git config user.name "trademetric-bot"
           git config user.email "trademetric-bot@users.noreply.github.com"
           git add data/nfl.json data/yt_channels.json data/market.json
+          if [ -d data/projections ]; then git add data/projections; fi
           git diff --cached --quiet || git commit -m "Update NFL data $(date -u +%F)"
           git push

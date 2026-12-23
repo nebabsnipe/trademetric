@@ -14,6 +14,7 @@ Fantasy football trades, rankings and lineup advice built on your league's exact
 | `js/app.js` | Everything the site does: scoring, projections, the Trade Score, Season Sim, rankings, imports |
 | `js/news.js` | The News tab, big-play banners and per-league notification switches. Trigger rules (yardage, touchdowns, big games, crunch-time swings, clinchers) are in `TMN_R` at the top |
 | `data/nfl.json` | The stats snapshot the site reads. Rebuilt every morning by GitHub |
+| `data/projections/2026-w16.json` and so on | The projection the site showed for each player before his game, one file a week, saved so our calls can be checked later. Frozen at kickoff. Written by `scripts/save_projections.mjs` in the daily job. Not used by any page yet. Tests: `node scripts/test-projections.mjs` |
 | `data/preseason.json` | Preseason expectations blended into projections. Replace each summer |
 | `api/ai.js` | Server function that reads a typed trade request and a roster screenshot |
 | `api/plays.js` | Play-by-play for the News tab: touchdowns and 20+ yard runs and catches from ESPN's game summaries, cached 1 minute during games. If it fails, the page falls back to comparing live stat totals |
