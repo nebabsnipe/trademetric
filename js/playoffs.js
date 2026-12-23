@@ -67,7 +67,7 @@ const poWaiting = po => Object.values(po.tree).some(g => !g.w && g.wks.length &&
 /* where a team stands: champ, alive, bye (alive, no game this week), wait (last week's result isn't in), out (knocked
    out), missed, or null when we can't tell */
 function poWhere(t) { const po = poNow(); if (!po) return null; if (po.champ) return po.champ === t ? 'champ' : po.in.includes(t) ? 'out' : 'missed';
-  if (!po.in.includes(t)) return 'missed'; if (!po.alive.includes(t)) return 'out'; if (po.now.some(g => g.includes(t))) return 'alive'; return poWaiting(po) ? 'wait' : 'bye'; }
+  if (!po.in.includes(t)) return 'missed'; if (!po.alive.includes(t)) return 'out'; if (po.now.some(g => g.includes(t))) return 'alive'; return poWaiting(po) || Object.values(po.tree).some(g => !g.w && g.wks.includes(WEEK) && [g.a, g.b].some(x => poCan(po.tree, x).includes(t))) ? 'wait' : 'bye'; }
 const PO_TXT = { champ: 'Champion', alive: 'Still in', bye: 'Bye this week', wait: 'Waiting for a result', out: 'Knocked out', missed: 'Missed the playoffs' };
 /* this week's games for the schedule, so the matchup card, the game plan and News all work in the playoffs. A round that
    lasts two weeks is left out: a one-week score can't say who is winning it. */
@@ -82,7 +82,7 @@ function poNoGame(name) { const po = poNow(), w = po && poWhere(S.me), nm = t =>
   if (po.champ) return `<p class="empty">The season is over. ${nm(po.champ)} won the title.</p>`;
   const g = po.now.find(x => x.includes(S.me));
   if (po.long && g) { return `<p class="empty">You're playing ${nm(g[0] === S.me ? g[1] : g[0])} in a ${g[2] === 'title' ? '' : 'consolation '}round that lasts two weeks. Your league's app has the combined score.</p>`; }
-  if (w === 'wait') return `<p class="empty">We're waiting for your league to close last week's game. Your next opponent shows up here after that.</p>`;
+  if (w === 'wait') return `<p class="empty">We're waiting for your league to finish last week and post the next games. Your opponent shows up here after that.</p>`;
   if (w === 'bye') return `<p class="empty"><b>You have a bye this week.</b> You're through to the next round.</p>`;
   if (w === 'out') return `<p class="empty">You were knocked out of the playoffs, and you don't have a game this week.</p>`;
   return `<p class="empty">You missed the playoffs, and you don't have a game this week.</p>`; }

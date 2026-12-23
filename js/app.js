@@ -857,7 +857,9 @@ function evalTrade(give,get,partnerId,opts={}){
   /* your side */
   let sb=simulate(),sa=null;if(opts.sim!==false)sa=simulate({[S.me]:mine.after,...(P?{[partnerId]:theirs.after}:{})},skipNow);
   const po0=sb?sb[S.me].playoff:.5,mode=teamMode(po0),Wm=MODE_W[mode];
-  const dPO=sb&&sa?(sa[S.me].playoff-sb[S.me].playoff)*100:0,dT=sb&&sa?(sa[S.me].title-sb[S.me].title)*100:0;
+  /* in the playoffs "now" uses the lineups really set, so the trade's effect is measured between two best-lineup runs */
+  const s0=sb&&sa&&poNow()?simulate({[S.me]:me.players},skipNow):sb;
+  const dPO=sb&&sa?(sa[S.me].playoff-s0[S.me].playoff)*100:0,dT=sb&&sa?(sa[S.me].title-s0[S.me].title)*100:0;
   const boom=ids=>sum(ids,id=>(G[id].boom||0)*V.pts[id]);const upside=(boom(get)-boom(give))/3;
   const sellHigh=give.filter(id=>G[id].tag==='sell').length-get.filter(id=>G[id].tag==='sell').length+get.filter(id=>G[id].tag==='buy').length*.5;
   const unc=ids=>sum(ids,id=>(G[id].risk2?G[id].risk2.score:0)*Math.max(.5,V.pts[id]/10));
@@ -866,7 +868,7 @@ function evalTrade(give,get,partnerId,opts={}){
   const parts={N:Wm.N*you.reg,L:Wm.L*you.perWeek,P:Wm.P*you.po,PO:Wm.PO*dPO,T:Wm.T*dT,U:Wm.U*upside,SH:Wm.SH*sellHigh,R:-Wm.R*risk,DY:dy,F:.35*fitMe,DC:-.5*dcMe,CT:-taxMe.tax};
   const youNet=sum(Object.values(parts),x=>x);
   return {mode,parts,youNet,themNet,d:youNet-themNet,gYou:tradeGrade(youNet),gThem:tradeGrade(themNet),myLG:r1(you.lp)+r1(you.bench),thLG:r1(them.lp)+r1(them.bench),
-    vIn,vOut,mIn,mOut,fillsNeed,fillsMine,you,them,mine,theirs,sitMe,sitThem,fitMe,fitThem,dy,infeasible:mine.over||theirs.over,dPO,dT,po0,po1:sa?sa[S.me].playoff:null,t0:sb?sb[S.me].title:null,t1:sa?sa[S.me].title:null,risk,upside,sellHigh,
+    vIn,vOut,mIn,mOut,fillsNeed,fillsMine,you,them,mine,theirs,sitMe,sitThem,fitMe,fitThem,dy,infeasible:mine.over||theirs.over,dPO,dT,po0,po1:sa?sa[S.me].playoff:null,t0:sb?sb[S.me].title:null,t1:!sa?null:s0===sb?sa[S.me].title:Math.max(0,Math.min(1,sb[S.me].title+dT/100)),risk,upside,sellHigh,
     dcMe,dcThem,taxMe,taxThem,recip,thProf,thLine:thLineup,skipNow,real:null}}
 function realism(e,give,get){if(!e.real)e.real=realismOf(e,give.length+get.length);return e.real}
 function fairness(give,get,partnerId,mode=RATE_MODE,pre){
@@ -1727,7 +1729,9 @@ function simulate(over,keepNow){
   const R1=Math.max(BP===6?15:BP===4?16:17,REG_WEEKS+1),RL=R1+(BP===6?2:BP===4?1:0);
   /* a real bracket can run into Week 18 */
   const PQ=poNow(),LW=Math.max(17,RL,...(PQ?Object.values(PQ.tree).flatMap(g=>g.wks):[]).map(w=>Math.min(18,w)));
-  ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED,R1-1)+1;w<=LW;w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,PQ&&!over&&w===WEEK?t:null)});   /* this week's playoff game is played with the lineups that are really set and the points so far, like the matchup card, so title odds can't beat the chance to win this week */
+  ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED,R1-1)+1;w<=LW;w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,PQ&&!over&&w===WEEK?t:null)});
+  /* this week's playoff game is played with the lineups that are really set and the points so far, like the matchup card, so title
+     odds can't beat the chance to win this week. A what-if (over) uses best lineups for everyone: compare it with another what-if */
   const r=mulberry32(90210);let spare=null;
   const z=()=>{if(spare!==null){const x=spare;spare=null;return x}let u=0;while(u===0)u=r();const v=r(),m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)};
   const W1=P0+1,swing={},me0=S.me;

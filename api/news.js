@@ -197,17 +197,22 @@ const RUMOR = /\b(could|might|would|interest(ed)? in|rumou?rs?|potential|candida
 const TR_WORD = /\b(traded|dealt|acquired?|acquires|acquiring)\b/i;
 const TR_RUMOR = /\b(could|might|would|may|interest(ed)?\s+in|potential(ly)?|talks?|rumou?rs?|considering|exploring|shopping|candidates?|trade targets?|speculat\w*|eyeing|linked)\b/i;
 /* TRADESAYS-START  Does this story say, in so many words, that this player was traded? The trade word has to be about him:
-   "Smith was traded", "acquired Smith", "trade for receiver Smith". A story about him that mentions some other deal doesn't
-   count. Kept word for word the same in api/news.js and js/news.js (scripts/test-news-seal.mjs checks it). */
+   "Smith was traded", "acquired Smith", "Steelers trade for receiver Smith". A story about him that mentions some other deal
+   doesn't count, and neither does "dealt with an injury", "won't trade Smith" or advice to "trade for Smith now". When in
+   doubt the answer is no: the story then shows without the word trade. Kept word for word the same in api/news.js and
+   js/news.js (scripts/test-news-seal.mjs checks it). */
 function tradeSays(title, desc, name) {
-  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]s?\b/g, '').replace(/\b([a-z])\.(?=[\sa-z]|$)/g, '$1').replace(/\b(jr|sr|st)\./g, '$1')
-    .replace(/[.!?;:]+(?=\s|$)|\s[-–—]+\s|[–—]/g, ' | ').replace(/[^a-z0-9|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]s\b/g, '').replace(/['’`]/g, '').replace(/\b([a-z])\.(?=[\sa-z]|$)/g, '$1').replace(/\b(jr|sr|st)\./g, '$1')
+    .replace(/[.!?;:,]+(?=\s|$)|\s[-–—]+\s|[–—]/g, ' | ').replace(/[^a-z0-9|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const w = nz(name).replace(/ (jr|sr|ii|iii|iv|v)$/, '').split(' ').filter(Boolean); if (w.length < 2) return false;
   const N = '(?:' + w.join(' ') + '|' + w[w.length - 1] + ')', T = nz(title) + ' | ' + nz(String(desc || '').slice(0, 400));
   if (!(' ' + T + ' ').includes(' ' + w.join(' ') + ' ')) return false;
+  const NICK = '(?:cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|niners|seahawks|buccaneers|bucs|titans|commanders)';
   const AUX = '(?:(?:jr|sr|ii|iii|iv|has|have|had|was|is|been|being|be|gets|got|officially|reportedly|now|just|also|recently) ){0,4}';
-  const FILL = '(?:(?:for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|niners|seahawks|buccaneers|bucs|titans|commanders) ){0,6}';
-  return new RegExp('\\b' + N + ' ' + AUX + '(?:traded|dealt|acquired by)\\b|\\b(?:traded|trades?|trading|dealt|deals?|acquired?|acquires|acquiring|land|lands|landed) ' + FILL + N + '\\b').test(T);
+  const FILL = '(?:(?:for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|' + NICK.slice(3, -1) + ') ){0,6}';
+  const YES = [N + ' ' + AUX + '(?:traded(?! (?:for|away|a|an|his|their|blows|barbs|jabs|shots|punches|words|places|jerseys)\\b)|dealt to|acquired by)', '(?:traded|trades|dealt|acquired|acquires) ' + FILL + N + '(?! (?:a|an|the)\\b)', NICK + ' (?:have |has )?(?:trade|trading|acquire|acquiring|deal) ' + FILL + N].map(r => new RegExp('\\b' + r + '\\b'));
+  const NO = /\b(?:not|never|no|nearly|almost|cannot|cant|wont|dont|didnt|doesnt|isnt|wasnt|hasnt|havent|refus\w+|declin\w+|den(?:y|ied|ies)|reject\w*|block\w*|could|should|would|may|might|if|hope\w*|want\w*|try\w*|tried|look\w*)\b/;
+  return T.split('|').some(s => YES.some(re => re.test(s)) && !NO.test(s));
 }
 /* TRADESAYS-END */
 function moveOf(t) { for (const [k, re] of MOVE) if (re.test(t || '')) return k; return null; }

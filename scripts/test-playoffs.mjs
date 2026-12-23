@@ -35,7 +35,7 @@ const ms = (...p) => p.flatMap(([a, b], i) => [{ roster_id: a, matchup_id: b ? i
 
 { const c = world(17), po = c.api.poSleeper(SB({ 1: { w: 5, l: 4 }, 2: { w: 3, l: 6 }, 3: { t2: 5 }, 4: { t2: 3 } }), rid, { playoff_week_start: 15 }, ms([1], [5], [2], [3])); c.S.real.po = po;
   eq('between rounds: last week not closed yet, so nobody is told they have a bye', [st(c, ['t1', 't5', 't4']), c.api.titleOdds('t1', 1), c.api.titleOdds('t4', 0)], [{ t1: 'wait', t5: 'wait', t4: 'out' }, '—', '0%']);
-  eq('  and the card says so', /waiting for your league to close/.test(c.api.poNoGame()), true); }
+  eq('  and the card says so', /waiting for your league to finish/.test(c.api.poNoGame()), true); }
 { const c = world(15), po = c.api.poSleeper([{ r: 1, m: 1, t1: 1, t2: 4 }, { r: 1, m: 2, t1: 2, t2: 3 }, { r: 2, m: 3, t1: { w: 1 }, t2: { w: 2 }, p: 1 }], rid, { playoff_week_start: 15 }, ms([1, 4], [2, 3])); 
   eq('Sleeper: places written inside t1 and t2 are read too', sorted(po.alive), ['t1', 't2', 't3', 't4']);
   eq('Sleeper: a bracket nobody can win is treated as unreadable', c.api.poSleeper([{ r: 1, m: 3, t1: null, t2: null, p: 1 }], rid, {}, []), null); }
@@ -53,6 +53,8 @@ const ED = (schedule, o = {}) => ({ settings: { scheduleSettings: { matchupPerio
 { const c = world(16), po = c.api.poEspn(ED([g(15, 1, null), g(15, 2, null), g(15, 3, 6, 'AWAY'), g(15, 4, 5, 'HOME'), g(16, 1, 6), g(16, 2, 4), g(16, 3, 5, 'UNDECIDED', 'WINNERS_CONSOLATION_LADDER')]), rid); c.S.real.po = po;
   eq('ESPN week 16: losers are out', st(c, ['t1', 't3', 't5', 't6', 't8']), { t1: 'alive', t3: 'out', t5: 'out', t6: 'alive', t8: 'missed' });
   eq('  exactly one final can still be reached', [sorted(po.alive), po.tree[po.fin].wks], [['t1', 't2', 't4', 't6'], [17]]); }
+{ const c = world(16), po = c.api.poEspn(ED([g(15, 1, null), g(15, 2, null), g(15, 3, 6, 'AWAY'), g(15, 4, 5, 'HOME')]), rid); c.S.real.po = po;
+  eq('ESPN: last week closed but the next games not posted yet: waiting, not a bye', st(c, ['t1', 't2', 't4', 't6', 't3']), { t1: 'wait', t2: 'wait', t4: 'wait', t6: 'wait', t3: 'out' }); }
 { const c = world(18), po = c.api.poEspn(ED([g(15, 3, 6, 'AWAY'), g(15, 4, 5, 'HOME'), g(16, 1, 6, 'HOME'), g(16, 2, 4, 'AWAY'), g(17, 1, 4, 'AWAY')]), rid); c.S.real.po = po;
   eq('ESPN season over', [po.champ, st(c, ['t1', 't4', 't9'])], ['t4', { t1: 'out', t4: 'champ', t9: 'missed' }]); }
 { const c = world(16), po = c.api.poEspn(ED([g(15, 1, 4, 'UNDECIDED', 'WINNERS_BRACKET', [{ 15: 120.5 }, { 15: 90 }]), g(15, 2, 3, 'UNDECIDED', 'WINNERS_BRACKET', [{ 15: 80 }, { 15: 81 }])], { playoffTeamCount: 4, matchupPeriods: { 15: [15, 16], 16: [17, 18] } }), rid); c.S.real.po = po;
