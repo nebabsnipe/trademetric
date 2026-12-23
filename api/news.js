@@ -199,9 +199,11 @@ const TR_RUMOR = /\b(could|might|would|may|interest(ed)?\s+in|potential(ly)?|tal
 /* TRADESAYS-START  Does this story say, in so many words, that this player was traded? The trade word has to be about him:
    "Smith was traded", "acquired Smith", "Steelers trade for receiver Smith". A story about him that mentions some other deal
    doesn't count, and neither does "dealt with an injury", "won't trade Smith" or advice to "trade for Smith now". When in
-   doubt the answer is no: the story then shows without the word trade. Kept word for word the same in api/news.js and
+   doubt the answer is no: the story then shows without the word trade. `day` is the day our own data saw the move: the league
+   allows no trades from mid November to early March, so a move seen then was a signing or a waiver claim, whatever a story says. Kept word for word the same in api/news.js and
    js/news.js (scripts/test-news-seal.mjs checks it). */
-function tradeSays(title, desc, name) {
+function tradeSays(title, desc, name, day) {
+  const md = String(day || '').slice(5, 10); if (md && (md >= '11-15' || md < '03-08')) return false;
   const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]s\b/g, '').replace(/['’`]/g, '').replace(/\b([a-z])\.(?=[\sa-z]|$)/g, '$1').replace(/\b(jr|sr|st)\./g, '$1')
     .replace(/[.!?;:,]+(?=\s|$)|\s[-–—]+\s|[–—]/g, ' | ').replace(/[^a-z0-9|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const w = nz(name).replace(/ (jr|sr|ii|iii|iv|v)$/, '').split(' ').filter(Boolean); if (w.length < 2) return false;
@@ -209,10 +211,17 @@ function tradeSays(title, desc, name) {
   if (!(' ' + T + ' ').includes(' ' + w.join(' ') + ' ')) return false;
   const NICK = '(?:cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|niners|seahawks|buccaneers|bucs|titans|commanders)';
   const AUX = '(?:(?:jr|sr|ii|iii|iv|has|have|had|was|is|been|being|be|gets|got|officially|reportedly|now|just|also|recently) ){0,4}';
-  const FILL = '(?:(?:for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|' + NICK.slice(3, -1) + ') ){0,6}';
-  const YES = [N + ' ' + AUX + '(?:traded(?! (?:for|away|a|an|his|their|blows|barbs|jabs|shots|punches|words|places|jerseys)\\b)|dealt to|acquired by)', '(?:traded|trades|dealt|acquired|acquires) ' + FILL + N + '(?! (?:a|an|the)\\b)', NICK + ' (?:have |has )?(?:trade|trading|acquire|acquiring|deal) ' + FILL + N].map(r => new RegExp('\\b' + r + '\\b'));
-  const NO = /\b(?:not|never|no|nearly|almost|cannot|cant|wont|dont|didnt|doesnt|isnt|wasnt|hasnt|havent|refus\w+|declin\w+|den(?:y|ied|ies)|reject\w*|block\w*|could|should|would|may|might|if|hope\w*|want\w*|try\w*|tried|look\w*)\b/;
-  return T.split('|').some(s => YES.some(re => re.test(s)) && !NO.test(s));
+  const DESC = 'for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|' + NICK.slice(3, -1), FILL = '(?:(?:' + DESC + ') ){0,6}';
+  const YES = [N + ' ' + AUX + '(?:traded(?= to | from | by | on | in exchange | in a | after | before | today| monday| tuesday| wednesday| thursday| friday| saturday| sunday| along | again| and | as |$| $)|dealt to|acquired by)', '(?:traded|trades|dealt|acquired|acquires) ' + FILL + N + '(?! (?:a|an|the)\\b)', NICK + ' (?:have |has )?(?:trade|trading|acquire|acquiring|deal) ' + FILL + N + '(?! (?:a|an|the|another)\\b)'].map(r => new RegExp('\\b' + r + '\\b'));
+  const NO = /\b(?:not|never|no|nearly|almost|cannot|cant|wont|dont|didnt|doesnt|isnt|wasnt|hasnt|havent|refus\w+|declin\w+|den(?:y|ied|ies)|reject\w*|block\w*|could|should|would|may|might|if|hope\w*|want\w*|try\w*|tried|look\w*|fantasy|added|rostered|managers?|owners?|leagues?|false|fake|blows|reps|snaps)\b/;
+  /* "Kevin Strong was traded" isn't about Pierre Strong: a last name on its own counts only when no other first name sits in front of it */
+  const last = w[w.length - 1], lead = new RegExp('^(?:' + DESC + '|trad\\w*|acquir\\w*|deal\\w*|dealt|send\\w*|sent|for|and|that|as|when|after|with|of|to|from|say|says|report|source|sources|confirmed|confirm|official|breaking|' + w.slice(0, -1).join('|') + ')$');
+  const other = s => { const a = s.trim().split(' '); return a.some((x, i) => x === last && i > 0 && !lead.test(a[i - 1])); };
+  /* claimed or signed anywhere in the story: not a trade ("signed a deal in 2024" is only background) */
+  const year = +String(day || '').slice(0, 4) || new Date().getFullYear(), years = s => (s.match(/\b20\d\d\b/g) || []).map(Number);
+  if (T.split('|').some(s => /\b(?:waivers?|waived|claim\w*|practice squads?|free agents?|free agency|poach\w*)\b/.test(s) || (/\b(?:re ?)?sign(?:s|ed|ing|ings)?\b/.test(s) && !years(s).length))) return false;
+  const OLD = /\b(?:ago|previously|originally|formerly|once|back in|earlier (?:this|in)|last (?:year|season|spring|summer|fall|winter|offseason|month|january|february|march|april|may|june|july|august|september|october|november|december)|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:releas|cut)\w*)\b/;
+  return T.split('|').some(s => YES.some(re => re.test(s)) && !NO.test(s) && !OLD.test(s) && !other(s) && !years(s).some(y => y < year));
 }
 /* TRADESAYS-END */
 function moveOf(t) { for (const [k, re] of MOVE) if (re.test(t || '')) return k; return null; }
@@ -391,7 +400,7 @@ async function handler(req, res) {
       if (!who.includes(nm) && !(' ' + normName(x.title + ' ' + desc) + ' ').includes(' ' + nm + ' ')) return it;   // the story isn't about him
       const f = await factsFor(x.n, String(x.t || '').toUpperCase().slice(0, 4), req.headers.host); if (!f) return it;   // not a fantasy player
       /* written up as a trade when our own data confirmed the move and the story says it happened. The page has no say in it */
-      const trade = !!f.move && tradeSays(x.title, desc, f.n) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
+      const trade = !!f.move && tradeSays(x.title, desc, f.n, f.move.at) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
       return { ...it, ok: true, n: f.n, pos: f.pos, t: f.t, ctx: f.ctx, f: trade ? 'trade' : '', from: trade ? f.move.from : '', to: trade ? f.move.to : '' };
     }));
     const v = await recapAll(items);

@@ -63,11 +63,11 @@ function gameTxt(pos, e) {
   const parts = pos === 'QB' ? [pass, ryd ? rush : ''] : pos === 'RB' ? [rush, tgt ? recv : ''] : [recv, ratt ? rush : ''];
   return parts.filter(Boolean).join(', ') + (snap && snap < 100 ? `, ${r0(snap)}% of snaps` : '');
 }
-/* { n, pos, t, ctx, move:{from,to}|null } for a fantasy-relevant player, or null for anyone else */
+/* { n, pos, t, ctx, move:{from,to,at}|null } for a fantasy-relevant player, or null for anyone else */
 export async function factsFor(name, team, host) {
   const N = await nfl(host); if (!N) return null;
   const list = N.by.get(normName(name)) || [], p = list.find(x => x.t === team) || list[0]; if (!p) return null;
-  const { d } = N, mv = (d.moves || []).filter(m => m[0] === p.id).pop(), move = mv ? { from: mv[1], to: mv[2] } : null, out = { n: p.n, pos: p.pos, t: p.t, move, ctx: '' };
+  const { d } = N, mv = (d.moves || []).filter(m => m[0] === p.id).pop(), move = mv ? { from: mv[1], to: mv[2], at: mv[3] } : null, out = { n: p.n, pos: p.pos, t: p.t, move, ctx: '' };
   if (!p.avg || !['QB', 'RB', 'WR', 'TE'].includes(p.pos)) return out;
   const F = Object.fromEntries((d.fields || []).map((f, i) => [f, p.avg[i]])), L = (p.log || []).map((e, i) => ({ w: i + 1, e })).filter(x => x.e && x.w <= d.played);
   const bits = L.slice(-3).reverse().map(({ w, e }) => `Week ${w} ${e[1] ? 'vs' : 'at'} ${e[0]}: ${e.length === 2 ? 'did not play' : gameTxt(p.pos, e)}`);
@@ -81,7 +81,7 @@ export async function factsFor(name, team, host) {
   if (sn.length >= 5) { const av = a => a.reduce((x, y) => x + y, 0) / a.length, now = av(sn.slice(-3)), was = av(sn.slice(0, -3)); if (Math.abs(now - was) >= 8) bits.push(`snap share ${now > was ? 'up' : 'down'} lately: ${r0(now)}% over his last 3 games vs ${r0(was)}% before`); }
   const hurt = (N.hurt[p.t] || []).filter(q => q.id !== p.id && (q.avg[4] || 0) + (q.avg[7] || 0) + (q.avg[0] || 0) >= 4).slice(0, 3);
   if (hurt.length) bits.push(`teammates hurt or out: ${hurt.map(q => `${q.n} (${q.pos}, ${ST[q.st]})`).join(', ')}`);
-  if (move) bits.push(`traded or moved from ${mv[1]} to ${mv[2]} on ${mv[3]}`);
+  if (move) bits.push(`changed teams: ${mv[1]} to ${mv[2]}, first seen ${mv[3]} (call it a trade only if the story says so)`);
   const nx = d.week <= 18 && ((d.sched || {})[p.t] || [])[d.week - 1], dr = nx && ((d.def || {})[nx[0]] || {})[p.pos];
   if (nx) bits.push(`next game: Week ${d.week} ${nx[1] ? 'vs' : 'at'} ${nx[0]}${dr ? `, whose defense ranks ${ord(dr)} of 32 at stopping ${p.pos}s (1st is toughest)` : ''}`);
   out.ctx = bits.join('; ').slice(0, 1000);
