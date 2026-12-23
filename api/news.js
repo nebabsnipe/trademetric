@@ -521,9 +521,9 @@ async function handler(req, res) {
   }
   /* one player's card. Signed-in accounts only, because the write-up costs money, and only for players in our own data: a
      made-up name gets plain headlines and never reaches the AI. The answer goes to a signed-in person, so it is never
-     kept in the shared cache; this server remembers it for 30 minutes for everyone. */
+     kept in a cache on the way; this server remembers it for 30 minutes for everyone. */
   const who = await aiViewer(req, res); if (!who) return;
-  res.setHeader('Cache-Control', 'private, max-age=900');
+  res.setHeader('Cache-Control', 'no-store');            // the page itself remembers it for 20 minutes
   const f = await factsFor(name, team, req.headers.host), P = f ? { n: f.n, t: f.t, pos: f.pos } : { n: name, t: team, pos };
   const key = norm(P.n) + '|' + P.t;
   const c = cache.get(key);

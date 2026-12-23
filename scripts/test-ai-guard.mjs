@@ -54,7 +54,7 @@ r = await card(STAR2, TEAM2, 'good-gus'); ok('  and player news falls back to pl
 
 r = await card(STAR, TEAM); ok('player news, signed out: refused, nothing spent', r.st === 401 && !r.ai, r);
 r = await card(STAR, TEAM, 'good-hal'); ok('player news, signed in: written up', r.st === 200 && r.ai === 1 && r.out.items[0].title === 'Written up', r);
-ok('  and never kept in the shared cache', /private|no-store/.test(r.hd['cache-control']) && !/s-maxage|public/.test(r.hd['cache-control']), r.hd);
+ok('  and never kept in a cache on the way', r.hd['cache-control'] === 'no-store', r.hd);
 r = await card(STAR, TEAM, 'good-ivy'); ok('  the next person gets the same copy for free', r.ai === 0 && r.out.items[0].title === 'Written up', r);
 r = await card(STAR, 'ZZZ', 'good-ivy'); ok('  changing the team in the address doesn\'t buy another one', r.ai === 0, r);
 r = await card('Made Up Person', 'KC', 'good-ivy'); ok('player news, made-up name: plain headlines, nothing spent', r.st === 200 && r.ai === 0 && r.out.ai === false, r);
