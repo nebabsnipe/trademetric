@@ -24,15 +24,19 @@ const over = (v, who, L) => v.total >= L.site ? 'site' : (v.by[who] || 0) >= L.d
 const plus = (v, who) => ({ day: v.day, total: v.total + 1, by: { ...v.by, [who]: (v.by[who] || 0) + 1 } });
 const today = (v, day) => v && v.day === day ? v : { day, total: 0, by: {} };
 
-/* counts one use. -> '' (go ahead), 'you' (this account is done for today) or 'site' (everyone is) */
+/* counts one use. -> '' (go ahead), 'you' (this account is done for today), 'site' (everyone is) or 'hour' (couldn't be
+   counted because too many asked at the same moment: refused, so nothing is ever spent uncounted) */
 async function daily(kind, who) {
   const L = LIMITS[kind], day = new Date().toISOString().slice(0, 10), key = 'ai_use:' + kind;
   const mine = today(days.get(kind), day), stop = over(mine, who, L); if (stop) return stop;
-  for (let i = 0; i < 4; i++) {
-    const r = await kvGet(key); if (!r) break;                      // no store: this server's own count has to do
+  let counted = false;
+  for (let i = 0; i < 6 && !counted; i++) {
+    if (i) await new Promise(r => setTimeout(r, 20 + Math.random() * 60 * i));
+    const r = await kvGet(key); if (!r) { counted = true; break; }  // no store: this server's own count has to do
     const v = today(r.value, day), s = over(v, who, L); if (s) return s;
-    if (await kvPut(key, plus(v, who), r.updated_at)) break;        // someone else counted at the same moment: read it again
+    counted = await kvPut(key, plus(v, who), r.updated_at);         // false: someone else counted at the same moment, so read it again
   }
+  if (!counted) return 'hour';
   days.set(kind, plus(today(days.get(kind), day), who));
   return '';
 }

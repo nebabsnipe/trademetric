@@ -43,6 +43,8 @@ ok('the daily count is saved, without anyone\'s account id', kv['ai_use:ask'] &&
 const K = kv['ai_use:ask'].value, { hash } = await import('../api/_shared.js'), id = w => hash('user-' + w).slice(0, 12);
 K.by[id('dan')] = 40; r = await ask('good-dan'); ok('AI, 40 a day for one account, counted across servers', r.st === 429 && r.out.code === 'daily_limit' && !r.ai, r);
 race = 2; const t0 = kv['ai_use:ask'].value.total; r = await ask('good-eve'); ok('two servers counting at the same moment: both are counted', r.ai === 1 && kv['ai_use:ask'].value.total === t0 + 1, kv['ai_use:ask']);
+race = 99; r = await ask('good-kim'); ok('so many at once that it can\'t be counted: refused, nothing spent', r.st === 429 && !r.ai, r); race = 0;
+{ const t1 = kv['ai_use:ask'].value.total, all = await Promise.all(Array.from({ length: 12 }, (_, i) => ask('good-crowd' + i))), spent = ai; const went = all.filter(x => x.st === 200).length; ok('12 people at the same moment: every answer given was counted', kv['ai_use:ask'].value.total === t1 + went && went > 0, [went, t1, kv['ai_use:ask'].value.total]); console.log('      (' + went + ' of 12 answered)'); }
 kv['ai_use:ask'].value.total = 300; r = await ask('good-fay'); ok('AI, 300 a day for the whole site', r.st === 429 && r.out.code === 'daily_limit' && !r.ai, r);
 kv['ai_use:ask'].value.day = '2020-01-01'; r = await ask('good-fay'); ok('  and it starts again the next day', r.ai === 1 && kv['ai_use:ask'].value.total === 1, kv['ai_use:ask']);
 store = false; r = await ask('good-gus'); ok('shared store down: still works, with this server\'s own count', r.ai === 1, r); store = true;
