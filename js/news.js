@@ -706,7 +706,7 @@ function tmnRankCard(e){const p=byId[e.pid];if(!p)return '';const one=e.type==='
       <div class="tmn-ev-main"><div class="tmn-b-av tmn-rank-av">${av(p)}<span class="tmn-rmedal">${one?1:2}</span></div><div class="tmn-ev-txt"><h3>${esc(e.head)}</h3>${e.sub?`<p>${esc(e.sub)}</p>`:''}
         ${tmnMulti()||(e.leagues||[]).some(l=>l.bench)?`<div class="tmn-lgs">${(e.leagues||[]).map(l=>`<span class="tmn-lchip${l.bench?' bench':''}">${esc(l.name)}${l.bench?' · bench':''}</span>`).join('')}</div>`:''}</div></div></div></article>`}
 /* recaps: each story's biggest takeaway as its title plus a few key points, written once per story by /api/news */
-const TMN_RC_LS='tm-news-recap-v8';try{['v2','v3','v4','v5','v6','v7'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v7: only from stories the server found itself */
+const TMN_RC_LS='tm-news-recap-v9';try{['v2','v3','v4','v5','v6','v7','v8'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v7: only from stories the server found itself */
 function tmnRecaps(){if(TMN.rc)return TMN.rc;try{TMN.rc=JSON.parse(localStorage.getItem(TMN_RC_LS)||'null')}catch(e){}TMN.rc=TMN.rc||{};return TMN.rc}
 /* one story can be about two players, so a summary belongs to the story and the player */
 const tmnRcKey=(url,pid)=>url+'|'+pid,tmnRc=(url,pid)=>tmnRecaps()[tmnRcKey(url,pid)];

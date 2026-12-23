@@ -54,7 +54,6 @@ async function loadNfl(host) {
 }
 const ST = { Q: 'Questionable', D: 'Doubtful', O: 'Out', IR: 'Injured reserve', PUP: 'PUP list', SUS: 'Suspended' };
 const r0 = v => Math.round(v || 0), r1 = v => (v || 0).toFixed(1), many = (n, w) => `${n || 0} ${w}${n === 1 ? '' : 's'}`;
-const ord = k => k + ((k % 100 >= 11 && k % 100 <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][k % 10] || 'th'));
 function gameTxt(pos, e) {
   const [, , cmp, pyd, ptd, int, ratt, ryd, rtd, tgt, rec, recyd, rectd, , , snap] = e;
   const pass = `${cmp || 0} comp, ${r0(pyd)} pass yds${ptd ? ', ' + many(ptd, 'pass TD') : ''}${int ? ', ' + many(int, 'INT') : ''}`;
@@ -82,8 +81,7 @@ export async function factsFor(name, team, host) {
   const hurt = (N.hurt[p.t] || []).filter(q => q.id !== p.id && (q.avg[4] || 0) + (q.avg[7] || 0) + (q.avg[0] || 0) >= 4).slice(0, 3);
   if (hurt.length) bits.push(`teammates hurt or out: ${hurt.map(q => `${q.n} (${q.pos}, ${ST[q.st]})`).join(', ')}`);
   if (move) bits.push(`changed teams: ${mv[1]} to ${mv[2]}, first seen ${mv[3]} (call it a trade only if the story says so)`);
-  const nx = d.week <= 18 && ((d.sched || {})[p.t] || [])[d.week - 1], dr = nx && ((d.def || {})[nx[0]] || {})[p.pos];
-  if (nx) bits.push(`next game: Week ${d.week} ${nx[1] ? 'vs' : 'at'} ${nx[0]}${dr ? `, whose defense ranks ${ord(dr)} of 32 at stopping ${p.pos}s (1st is toughest)` : ''}`);
+  /* no next opponent here: a story can be days old, and its rank then ends up beside the wrong team */
   out.ctx = bits.join('; ').slice(0, 1000);
   return out;
 }

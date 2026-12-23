@@ -34,7 +34,8 @@ export async function askAI(req, content, { system, max = 2500, ms = 25000 } = {
 
 /* Is this line backed by what the AI was given? Every number in it has to appear in the source, and a prediction ("should
    play", "likely out", "opens a window") only counts when the source makes it. Lines that fail are dropped, not shown. */
-const GUESS = ['should', 'likely', 'unlikely', 'probably', 'could', 'may', 'might', 'expect', 'expected', 'expects', 'poised', 'set to', 'window', 'potentially', 'potential', 'hopes', 'opportunity', 'eligible', 'at least'];
+const GUESS = ['should', 'likely', 'unlikely', 'probably', 'could', 'may', 'might', 'expect', 'expected', 'expects', 'poised', 'set to', 'window', 'potentially', 'potential', 'hopes', 'opportunity', 'eligible', 'at least',
+  'not played', 'hasnt played', 'yet to play', 'since week', 'all season', 'first time', 'history of', 'every game'];
 export function backed(line, source) {
   const flat = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9.%]+/g, ' ').replace(/\.(?=\s|$)/g, ' ').replace(/\s+/g, ' ') + ' ';
   const L = flat(line), S = flat(source), nums = s => (s.match(/\d+(?:\.\d+)?/g) || []).map(Number), have = new Set(nums(S));
