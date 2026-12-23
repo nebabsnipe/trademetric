@@ -1664,7 +1664,10 @@ Reply with JSON only: {"team_name":"the fantasy team's name if shown, otherwise 
 const CV={QB:.32,RB:.48,WR:.55,TE:.6,K:.5,DST:.6};
 const N_SIM=2000;let REG_WEEKS=14;
 /* S.real holds the league's actual results when imported: rec {tid:{w,l,t,pf}}, sched {week:[[a,b]]}, scores {week:{tid:pts}}, played, regWeeks, playoffTeams */
-const realPlayed=()=>S.real&&S.real.played!=null?S.real.played:PLAYED;let SCHED=null,REC_CACHE={v:-1},SIM_CACHE={v:-1};
+/* Weeks played. The saved number can come from win-loss records, and leagues that also play the league average each week
+   get two results a week there: more results than weeks so far means halve it. Never more than the regular season. */
+const realPlayed=()=>{if(!S.real||S.real.played==null)return PLAYED;const g=S.real.played;return Math.min(g>WEEK?Math.ceil(g/2):g,S.real.regWeeks||14)};
+let SCHED=null,REC_CACHE={v:-1},SIM_CACHE={v:-1};
 const Phi=z=>.5*(1+erf(z/Math.SQRT2));
 const pct=x=>Math.round(x*100)+'%';
 /* Chance to win a matchup. It only reads 100% (or 0%) once the result is locked: every starter on both sides has
@@ -1704,10 +1707,13 @@ function simulate(over,keepNow){
   if(S.teams.length<2)return null;if(SIM_CACHE.v!==VER)SIM_CACHE={v:VER};
   const key=over?Object.keys(over).sort().map(k=>k+':'+over[k].join(',')).join(';')+(keepNow?'|now':''):'base';if(SIM_CACHE[key])return SIM_CACHE[key];
   const ids=S.teams.map(T=>T.id),pl=t=>(over&&over[t])||teamById(t).players,rec=records(),sched=schedule(),M={};
-  const P0=realPlayed();ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED)+1;w<=17;w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,null)});
+  const P0=realPlayed();
+  const PT=(S.real&&S.real.playoffTeams)||(ids.length>=10?6:ids.length>=6?4:2),P=Math.min(PT,ids.length),BP=P>=6?6:P>=4?4:2,out={P,P0,samples:[]};ids.forEach(t=>out[t]={wins:0,playoff:0,bye:0,title:0,seed:ids.map(()=>0),need:[]});
+  /* playoff rounds: the last one in Week 17, or later if the regular season runs long (15+ weeks), never before it ends */
+  const R1=Math.max(BP===6?15:BP===4?16:17,REG_WEEKS+1),RL=R1+(BP===6?2:BP===4?1:0);
+  ids.forEach(t=>{M[t]={};for(let w=Math.min(P0,PLAYED,R1-1)+1;w<=Math.max(17,RL);w++)M[t][w]=weekLine(keepNow&&w===WEEK?teamById(t).players:pl(t),w,null)});
   const r=mulberry32(90210);let spare=null;
   const z=()=>{if(spare!==null){const x=spare;spare=null;return x}let u=0;while(u===0)u=r();const v=r(),m=Math.sqrt(-2*Math.log(u));spare=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)};
-  const PT=(S.real&&S.real.playoffTeams)||(ids.length>=10?6:ids.length>=6?4:2),P=Math.min(PT,ids.length),BP=P>=6?6:P>=4?4:2,out={P,P0,samples:[]};ids.forEach(t=>out[t]={wins:0,playoff:0,bye:0,title:0,seed:ids.map(()=>0),need:[]});
   const W1=P0+1,swing={},me0=S.me;
   const play=(a,b,w)=>M[a][w].m+M[a][w].sd*z()>=M[b][w].m+M[b][w].sd*z()?a:b;
   for(let s=0;s<N_SIM;s++){const W={},PF={},traj=s<5?{[P0]:{}}:null;ids.forEach(t=>{W[t]=rec[t].w+rec[t].t/2;PF[t]=rec[t].pf;if(traj)traj[P0][t]=W[t]});
@@ -1717,9 +1723,9 @@ function simulate(over,keepNow){
     const inSet=new Set(seeds.slice(0,P));ids.forEach(t=>{const k=Math.round(W[t]-W0[t]),nd=out[t].need;nd[k]=nd[k]||[0,0];nd[k][0]++;if(inSet.has(t))nd[k][1]++});
     if(me0)wk1.forEach(([a,b,win])=>{const g=a+'|'+b;swing[g]=swing[g]||{a,b,n:[0,0],m:[0,0]};const i=win===a?0:1;swing[g].n[i]++;if(inSet.has(me0))swing[g].m[i]++});
     let champ;
-    if(BP===6){out[po[0]].bye++;out[po[1]].bye++;const a=play(po[2],po[5],15),b=play(po[3],po[4],15),low=seeds.indexOf(a)>seeds.indexOf(b)?a:b,high=low===a?b:a;champ=play(play(po[0],low,16),play(po[1],high,16),17)}
-    else if(BP===4)champ=play(play(po[0],po[3],16),play(po[1],po[2],16),17);
-    else champ=play(po[0],po[1],17);
+    if(BP===6){out[po[0]].bye++;out[po[1]].bye++;const a=play(po[2],po[5],R1),b=play(po[3],po[4],R1),low=seeds.indexOf(a)>seeds.indexOf(b)?a:b,high=low===a?b:a;champ=play(play(po[0],low,R1+1),play(po[1],high,R1+1),RL)}
+    else if(BP===4)champ=play(play(po[0],po[3],R1),play(po[1],po[2],R1),RL);
+    else champ=play(po[0],po[1],RL);
     out[champ].title++}
   out.swing=Object.values(swing);out.W1=W1;
   ids.forEach(t=>{const o=out[t];o.wins/=N_SIM;o.playoff/=N_SIM;o.bye/=N_SIM;o.title/=N_SIM;o.seed=o.seed.map(x=>x/N_SIM)});
@@ -1771,6 +1777,8 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 function dialSvg(x){const r=86,c=Math.PI*r,len=c*Math.max(0,Math.min(1,x));
   return `<svg viewBox="0 0 200 116" class="dial" aria-hidden="true"><path d="M14 104 A86 86 0 0 1 186 104" class="dial-bg"/><path d="M14 104 A86 86 0 0 1 186 104" class="dial-fg" style="stroke-dasharray:${len} ${c}"/></svg>`}
 function seedBars(o,P,n){const mx=Math.max(...o.seed,.01);return `<div class="seedwrap"><div class="seedbars" title="How often they finish in each spot">${o.seed.map((x,i)=>`<i class="${i<P?'in':''}" style="height:${Math.max(4,x/mx*100)}%"></i>`).join('')}</div><div class="seedax"><span>1st</span><span>${n}th</span></div></div>`}
+/* projected final record: results so far plus the weeks left (some leagues record two results a week) */
+function projRec(o,r){const w=Math.round(o.wins),all=r.w+r.l+r.t+Math.max(0,REG_WEEKS-realPlayed());return `${w}-${Math.max(0,all-w)}`}
 function renderSeason(){
   const sim=simulate(),me=S.me;$('season-kicker').textContent=`${S.league.name||'My League'} · ${N_SIM.toLocaleString()} simulated seasons`;
   if(!sim){$('sim-hero').innerHTML='<div class="card"><p class="empty" style="margin:0">Add at least two teams in League Hub.</p></div>';$('sim-race').innerHTML=$('sim-need').innerHTML=$('road').innerHTML=$('tiebreak').innerHTML='';return}
@@ -1780,7 +1788,7 @@ function renderSeason(){
   $('sim-hero').innerHTML=`<div class="card sim-hero"><div class="dial-wrap ${tone}">${dialSvg(o.playoff)}<div class="dial-num"><b>${pct(o.playoff)}</b><span>playoff odds</span></div></div>
     <div class="sim-sum"><div class="kicker">${esc(myTeam().name)} · ${recTxt(me)}</div><h2>${o.playoff>=.75?'In good shape':o.playoff>=.45?'On the bubble':o.playoff>=.08?'Behind, but alive':'Long shot'}</h2>
       <p>${myRank}${['st','nd','rd'][myRank-1]||'th'} best playoff odds in the league. The top ${P} of ${n} make it${P===6?', and seeds 1 and 2 get a bye':''}. ${left>0?`${left} regular-season week${left>1?'s':''} left.`:'Regular season is over.'}</p>
-      <div class="sim-stats"><div><b>${pct(o.title)}</b><span>Title odds</span></div><div><b>${Math.round(o.wins)}-${REG_WEEKS-Math.round(o.wins)}</b><span>Projected record</span></div>${P===6?`<div><b>${pct(o.bye)}</b><span>First-round bye</span></div>`:''}<div><b>${f1(rec[me].pf)}</b><span>Points scored</span></div></div></div></div>`;
+      <div class="sim-stats"><div><b>${pct(o.title)}</b><span>Title odds</span></div><div><b>${projRec(o,rec[me])}</b><span>Projected record</span></div>${P===6?`<div><b>${pct(o.bye)}</b><span>First-round bye</span></div>`:''}<div><b>${f1(rec[me].pf)}</b><span>Points scored</span></div></div></div></div>`;
   /* race: a clean ranked table with the playoff line */
   const bar=x=>`<div class="pr-bar"><i style="width:${Math.max(1.5,x*100)}%"></i></div>`;
   $('sim-race').innerHTML=`<div class="card-h"><h2>Playoff race</h2><span class="note">Top ${P} of ${n} make the playoffs</span></div>
@@ -1788,7 +1796,7 @@ function renderSeason(){
     ${std.map((t,i)=>{const T=teamById(t),x=sim[t],cls=x.playoff>=.75?'hi':x.playoff>=.35?'md':'lo';return `${i===P?`<div class="r2-cut"><span>Playoff line</span></div>`:''}
       <div class="r2${t===me?' me':''}${P===6?'':' nobye'}"><span class="r2-rk">${i+1}</span>
         <span class="r2-team"><i class="tsq" style="background:${teamColor(t)}"></i><span class="r2-nm"><b>${esc(T.name)}</b><small>${recTxt(t)} · ${f1(rec[t].pf)} pts</small></span>${t===me?'<span class="tag mine">You</span>':''}</span>
-        <span class="r2-odds ${cls}">${bar(x.playoff)}<b>${pct(x.playoff)}</b></span>${P===6?`<span class="r2-c r2-bye">${pct(x.bye)}</span>`:''}<span class="r2-c">${pct(x.title)}</span><span class="r2-c r2-pw">${Math.round(x.wins)}-${REG_WEEKS-Math.round(x.wins)}</span></div>`}).join('')}</div>
+        <span class="r2-odds ${cls}">${bar(x.playoff)}<b>${pct(x.playoff)}</b></span>${P===6?`<span class="r2-c r2-bye">${pct(x.bye)}</span>`:''}<span class="r2-c">${pct(x.title)}</span><span class="r2-c r2-pw">${projRec(x,rec[t])}</span></div>`}).join('')}</div>
     ${howLink('sim')}`;
   renderNeed(sim,rec);
   let road='';for(let w=WEEK;w<=REG_WEEKS;w++){const oid=oppOf(me,w);if(!oid)continue;const A=weekLine(myTeam().players,w,null),Bm=weekLine(teamById(oid).players,w,null),p=lineP(A,Bm,w);

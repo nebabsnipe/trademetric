@@ -95,3 +95,7 @@ When the last game of the week ends (normally Monday night), the site keeps show
 - Lineup alerts (levels changed 2026-12-23) flag an empty slot, a starter who can't play, or a bench player projected higher: 0.7 to 2.3 points more is an amber "consider changing" alert on the site, above 2.3 is red and also a phone notification. Swaps are picked as the best overall combination, each player used once; the card doesn't fix it for you.
 - ESPN leaves an empty starting slot out of its lineup data; `realLineup()` now puts it back as "Empty" so the rows line up with the opponent's.
 - Code: `weekLine(players, w, tid)` in `js/app.js` uses the set lineup only when given a team id; `simulate()` and the Season Sim road never pass one.
+
+## Season Sim works for every league calendar (fixed 2026-12-23)
+- My Team, Trades, League and Season Sim crashed from Week 16 on in leagues with 6 or more playoff teams when the regular season ran 15+ weeks, or when the league also plays the league average each week (two results a week, so the win-loss record looked like twice as many weeks). The playoff rounds in `simulate()` now start after the league's own regular season, and `realPlayed()` turns doubled results back into weeks.
+- Not done: for league-average leagues the sim still only plays the head-to-head game in the weeks left, so mid-season odds and projected records are rough. It needs the league's setting saved at import.
