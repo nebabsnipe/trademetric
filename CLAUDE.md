@@ -61,7 +61,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 - No "Week X · stats through Week Y" line at the top. "Load sample league" is removed entirely.
 - "Weakest spot" must never pick DEF or K.
 - Matchup position comparison: show a "peek" (first few slots, then a fade and a "see all positions" link).
-- Lineup alerts: an empty slot, or a bench player projected above the starter. **0.7 to 2.3 points more** = a "consider changing" alert. **More than 2.3 points** = a bigger phone notification. Under 0.7 = no alert. (Replaces the old 5-point rule.)
+- Lineup alerts: an empty slot, or a bench player projected above the starter. **0.7 to 2.3 points more** = a "consider changing" alert, on the site only. **More than 2.3 points** = a bigger phone notification. Under 0.7 = no alert. (Replaces the old 5-point rule.)
 - Injury opportunities: only backups projected over about 7 pts/game with the extra work; can include players to trade for.
 
 ## Trades tab

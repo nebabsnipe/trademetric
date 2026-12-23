@@ -80,7 +80,8 @@ Part of the same scheduled check (`/api/push/cron`), rules in `api/_alerts.js`, 
   deadline is the one the site already reads at import/sync (`league.tdl`): ESPN's exact time, or for Sleeper the
   end of that week's last game. Tapping opens the Trades tab.
 - **Lineup fixes:** read straight from Sleeper/ESPN: an empty starting slot, a starter who is out / on IR /
-  suspended / on bye, or a bench player projected 5+ points more and about double the starter (the site's rule),
+  suspended / on bye, or a bench player projected more than 2.3 points above the starter (changed 2026-12-23,
+  was 5+ and about double; 0.7 to 2.3 is a "consider changing" alert on the site only, never a push),
   only for players whose game hasn't started. One notification per league ("Plus 2 more"). Tapping opens My Team.
   **When (owner, 2026-11-25):** Thursday games (and any other midweek game): 6 pm the day before and 1.5 hours
   before kickoff. Saturday/Sunday/Monday games: Friday 6 pm and 1 hour before kickoff. In between, a NEW problem

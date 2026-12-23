@@ -2,7 +2,7 @@
 // endpoint. Reads each saved league straight from Sleeper or ESPN:
 //   - trade deadline: about a week out, about 3 days out, and a final one in the last 24 hours
 //   - lineup fixes: an empty starting slot, a starter who is out / on IR / suspended / on bye, or a bench player
-//     projected at least 5 points more (and about double) than the starter he'd replace. When (owner, 2026-11-25):
+//     projected more than 2.3 points above the starter he'd replace (0.7 to 2.3 shows on the site only). When (owner, 2026-11-25):
 //       Thursday games (and any other midweek game): 6 pm the day before, and 1.5 hours before kickoff
 //       Saturday / Sunday / Monday games: Friday at 6 pm, and 1 hour before kickoff
 //       and in between, any NEW problem (a starter ruled out, a slot left empty) is sent right away
@@ -10,7 +10,7 @@
 //     platform's own, scored with that league's settings.
 // Private ESPN leagues get deadline notices only (their login codes never leave the person's browser).
 
-const H = 36e5, D = 864e5, LU_GAP = 5, LU_X = 1.8;
+const H = 36e5, D = 864e5, LU_MIN = 0.7, LU_BIG = 2.3;
 const TEAM = { WSH: 'WAS', LA: 'LAR', JAC: 'JAX' }, fix = t => TEAM[t] || t;
 const ESPN_TEAM = { 1: 'ATL', 2: 'BUF', 3: 'CHI', 4: 'CIN', 5: 'CLE', 6: 'DAL', 7: 'DEN', 8: 'DET', 9: 'GB', 10: 'TEN', 11: 'IND', 12: 'KC', 13: 'LV', 14: 'LAR', 15: 'MIA', 16: 'MIN', 17: 'NE', 18: 'NO', 19: 'NYG', 20: 'NYJ', 21: 'PHI', 22: 'ARI', 23: 'PIT', 24: 'LAC', 25: 'SF', 26: 'SEA', 27: 'TB', 28: 'WAS', 29: 'CAR', 30: 'JAX', 33: 'BAL', 34: 'HOU' };
 const ESPN_POS = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'DEF' };
@@ -58,26 +58,60 @@ export function deadlineNotice(lg, at, now, tz) {
   return { k, title: st === 'd3' ? `Trade deadline is ${dayIn(at, tz)}` : `Trade deadline in ${days} days`, body: `${lg.name}: deadline ${when}. Line up the deals you want now.`, url: '/#trade', tag: ('dl-' + lg.key).replace(/[^A-Za-z0-9_-]/g, '-') };
 }
 
+/* Best set of bench swaps: each slot and each bench player used once, most points gained in total (so a flex spot never
+   takes the only player who could fix another spot). E: [{ i: slot, b: bench id, w: gain }]. Same as luSwaps in js/app.js. */
+export function swapsFor(E) {
+  let M = [];
+  for (;;) {
+    const at = new Map(); let end = null, ch = true;
+    for (const e of E) if (!M.some(m => m.i === e.i)) at.set(e.i, { g: 0, path: [] });
+    while (ch) {
+      ch = false;
+      for (const e of E) {
+        const s = at.get(e.i); if (!s || M.includes(e)) continue;
+        const g = s.g + e.w, m = M.find(x => x.b === e.b);
+        if (!m) { if (g > (end ? end.g : 0)) end = { g, path: [...s.path, e] }; }
+        else if (!at.has(m.i) || g - m.w > at.get(m.i).g) { at.set(m.i, { g: g - m.w, path: [...s.path, e, m] }); ch = true; }
+      }
+    }
+    if (!end) return M;
+    M = [...M.filter(m => !end.path.includes(m)), ...end.path.filter(e => !M.includes(e))];
+  }
+}
+
 /* ---------- lineup checks (same rules as the site's lineup alerts) ----------
    lineup: { app, slots: [{label, el:[positions], p: player|null}], bench: [player] }
    player: { id, n, pos, team, bad: 'is out'|..., pj: projected points } */
 export function lineupIssues(lineup, games, now, week) {
-  const out = [], used = new Set(), app = lineup.app;
+  const out = [], app = lineup.app, open = [];
   const started = p => { const g = games[p.team]; return !!(g && (g.state !== 'pre' || g.start <= now)); };
   const bye = p => !!p.team && !games[p.team];
   const ok = p => !!p.team && !bye(p) && !p.bad && !started(p);
-  const best = (x, skip) => lineup.bench.filter(b => x.el.includes(b.pos) && ok(b) && !used.has(b.id) && b.id !== skip).sort((a, b) => b.pj - a.pj)[0];
   const pick = x => { const pos = x.el.map(p => p === 'DEF' ? 'defense' : p === 'K' ? 'kicker' : p); return (pos[0] === 'RB' ? 'an ' : 'a ') + (pos.length > 1 ? pos.slice(0, -1).join(', ') + ' or ' + pos.slice(-1) : pos[0]); };
   lineup.slots.forEach((x, i) => {
-    if (!x.p) { const b = best(x); if (b) used.add(b.id);
-      out.push({ k: `${week}:${i}:empty`, kind: 'empty', kick: null, msg: b ? `Your ${x.label} is empty. Start ${b.n} in ${app}.` : `Your ${x.label} is empty. Pick up ${pick(x)} in ${app}.` }); return; }
-    const p = x.p; if (started(p)) return;
-    const why = bye(p) ? 'is on bye' : p.bad || (!p.team ? 'is not on an NFL team' : null);
-    if (why) { const b = best(x, p.id); if (b) used.add(b.id);
-      out.push({ k: `${week}:${i}:${bye(p) ? 'bye' : 'out'}:${p.id}`, kind: bye(p) ? 'bye' : 'out', kick: games[p.team] ? games[p.team].start : null, msg: `${p.n} ${why}. ${b ? `Start ${b.n} in ${app}.` : `Pick up ${pick(x)} in ${app}.`}` }); return; }
-    const b = best(x, p.id); if (!b) return;
-    if (b.pj >= p.pj + LU_GAP && b.pj >= p.pj * LU_X) { used.add(b.id);
-      out.push({ k: `${week}:${i}:bench:${p.id}:${b.id}`, kind: 'bench', kick: games[p.team].start, msg: `Start ${b.n} over ${p.n} at ${x.label} in ${app} (${f1(b.pj)} vs ${f1(p.pj)} projected).` }); }
+    const p = x.p;
+    if (!p) { open.push({ i, x, p, fix: 1 }); return; }
+    if (started(p)) return;
+    open.push({ i, x, p, fix: bye(p) ? 'is on bye' : p.bad || (!p.team ? 'is not on an NFL team' : 0) });
+  });
+  // Who comes in where: the best combination, each bench player used once. Filling a spot that must be fixed comes first,
+  // then big gains, then "consider changing" ones (w is what swapsFor adds up). Worked out the same way as on the site,
+  // then only the big gains are sent. Gaps (d) are counted in tenths, from the numbers shown.
+  const t10 = p => Math.round(p.pj * 10), isBig = d => d > Math.round(LU_BIG * 10), pairs = [];
+  for (const o of open) for (const b of lineup.bench) {
+    if (!o.x.el.includes(b.pos) || !ok(b)) continue;
+    const d = t10(b) - (o.fix ? 0 : t10(o.p));
+    if (o.fix || d >= Math.round(LU_MIN * 10)) pairs.push({ ...o, b: b.id, sub: b, d, w: o.fix ? 1e10 + d * 1e4 : isBig(d) ? d * 1e4 : d });
+  }
+  const M = swapsFor(pairs);
+  for (const { i, x, p, fix } of open.filter(o => o.fix)) {
+    const m = M.find(e => e.i === i), act = m ? `Start ${m.sub.n} in ${app}.` : `Pick up ${pick(x)} in ${app}.`;
+    if (!p) out.push({ k: `${week}:${i}:empty`, kind: 'empty', kick: null, msg: `Your ${x.label} is empty. ${act}` });
+    else out.push({ k: `${week}:${i}:${bye(p) ? 'bye' : 'out'}:${p.id}`, kind: bye(p) ? 'bye' : 'out', kick: games[p.team] ? games[p.team].start : null, msg: `${p.n} ${fix}. ${act}` });
+  }
+  // the record key names the starter only, so two close bench players trading places can't send the same alert twice
+  M.filter(e => !e.fix && isBig(e.d)).sort((a, b) => b.d - a.d || a.i - b.i).forEach(({ i, x, p, sub }) => {
+    out.push({ k: `${week}:${i}:bench:${p.id}`, kind: 'bench', kick: games[p.team].start, msg: `Start ${sub.n} over ${p.n} at ${x.label} in ${app} (${f1(sub.pj)} vs ${f1(p.pj)} projected).` });
   });
   return out;
 }

@@ -79,7 +79,7 @@ t('quiet hours: 11pm to 8am in the user\'s time zone', () => {
   assert.equal(isQuiet('Not/AZone', at('2026-11-23T04:30:00Z')), true);           // unknown: treated as Eastern
 });
 /* ---- trade deadlines and lineup fixes (api/_alerts.js) ---- */
-const { deadlineNotice, lineupIssues, lineupTiming, gameSchedule } = await import('../api/_alerts.js');
+const { deadlineNotice, lineupIssues, lineupTiming, gameSchedule, swapsFor } = await import('../api/_alerts.js');
 const H = 36e5, D = 864e5, L0 = { key: 'sleeper:1', name: 'Home League' };
 t('deadline: a week out, 3 days out, final day, and nothing after it passes', () => {
   assert.match(deadlineNotice(L0, now + 6.2 * D, now, 'America/New_York').title, /Trade deadline in 6 days/);
@@ -97,12 +97,50 @@ t('lineup: empty slot, starter out, starter on bye', () => {
   const out = lineupIssues(L, G, now, 12).map(x => x.k);
   assert.deepEqual(out, ['12:0:out:A', '12:1:bye:T', '12:2:empty']);
 });
-t('lineup: bench swap only when 5+ more AND about double, and never once a game started', () => {
+t('lineup: bench swap pushed only when more than 2.3 points higher, and never once a game started', () => {
   const mk = (sp, bp, team = 'BUF') => ({ app: 'ESPN', slots: [slot('WR', ['WR'], P('S', 'WR', team, sp))], bench: [P('B', 'WR', 'KC', bp)] });
-  assert.equal(lineupIssues(mk(4, 12), G, now, 12).length, 1);          // 8 more and 3x: yes
-  assert.equal(lineupIssues(mk(10, 16), G, now, 12).length, 0);         // 6 more but not double: no
-  assert.equal(lineupIssues(mk(4, 8), G, now, 12).length, 0);           // double but only 4 more: no
+  assert.equal(lineupIssues(mk(10, 12.4), G, now, 12).length, 1);       // 2.4 more: yes
+  assert.equal(lineupIssues(mk(10, 12.3), G, now, 12).length, 0);       // exactly 2.3: site only
+  assert.equal(lineupIssues(mk(10, 10.7), G, now, 12).length, 0);       // "consider changing": site only
+  assert.equal(lineupIssues(mk(12, 4), G, now, 12).length, 0);          // starter is better: no
   assert.equal(lineupIssues(mk(4, 12, 'DAL'), G, now, 12).length, 0);   // his game already started: no
+});
+
+t('lineup: the bench player goes where he helps most, once, and never where a must-fix needs him', () => {
+  const S = (...slots) => ({ app: 'ESPN', slots, bench: [P('B', 'RB', 'KC', 14), P('C', 'RB', 'KC', 13.9)] });
+  const one = { ...S(slot('RB', ['RB'], P('R1', 'RB', 'BUF', 11)), slot('RB', ['RB'], P('R2', 'RB', 'BUF', 5))), bench: [P('B', 'RB', 'KC', 14)] };
+  assert.deepEqual(lineupIssues(one, G, now, 12).map(x => x.k), ['12:1:bench:R2']);
+  const fix = { ...S(slot('RB', ['RB'], P('R1', 'RB', 'BUF', 5)), slot('RB', ['RB'], P('R2', 'RB', 'BUF', 9, 'is out'))), bench: [P('B', 'RB', 'KC', 14)] };
+  assert.deepEqual(lineupIssues(fix, G, now, 12).map(x => x.k), ['12:1:out:R2']);
+  const a = S(slot('RB', ['RB'], P('R1', 'RB', 'BUF', 5))), b = { ...a, bench: [P('B', 'RB', 'KC', 13.8), P('C', 'RB', 'KC', 13.9)] };
+  assert.equal(lineupIssues(a, G, now, 12)[0].k, lineupIssues(b, G, now, 12)[0].k);   // best bench player changed: same record, no second push
+});
+
+t('lineup: a flex spot never takes the only player who could fix another spot', () => {
+  const L = { app: 'ESPN', slots: [slot('RB', ['RB'], P('R', 'RB', 'BUF', 6)), slot('FLEX', ['RB', 'WR', 'TE'], P('F', 'WR', 'BUF', 5))], bench: [P('B', 'RB', 'KC', 14), P('W', 'WR', 'KC', 13)] };
+  assert.deepEqual(lineupIssues(L, G, now, 12).map(x => x.msg.slice(0, 14)), ['Start B over R', 'Start W over F']);
+});
+t('lineup: swapsFor matches a try-everything search on 1500 random lineups', () => {
+  let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const brute = (E, i = 0, used = []) => i > 4 ? 0 : Math.max(brute(E, i + 1, used), ...E.filter(e => e.i === i && !used.includes(e.b)).map(e => e.w + brute(E, i + 1, [...used, e.b])));
+  for (let n = 0; n < 1500; n++) {
+    const E = []; for (let i = 0; i < 5; i++) for (let b = 0; b < 5; b++) if (rnd(1000) < 550) E.push({ i, b, w: 1 + rnd(90) });
+    const M = swapsFor(E);
+    assert.equal(new Set(M.map(m => m.i)).size, M.length); assert.equal(new Set(M.map(m => m.b)).size, M.length);
+    assert.equal(M.reduce((a, m) => a + m.w, 0), brute(E));
+  }
+});
+
+t('lineup: tied big swaps leave the spare player where he still helps', () => {
+  const L = { app: 'ESPN', slots: [slot('RB', ['RB'], P('R', 'RB', 'BUF', 11)), slot('FLEX', ['RB', 'WR', 'TE'], P('F', 'WR', 'BUF', 10))], bench: [P('B', 'RB', 'KC', 13), P('W', 'WR', 'KC', 13)] };
+  assert.deepEqual(lineupIssues(L, G, now, 12).map(x => x.msg.slice(0, 14)), ['Start W over F']);   // B over R (2.0) is "consider changing": site only
+});
+
+t('lineup: a starter who is out leaves the only fitting player for another spot', () => {
+  const L = { app: 'ESPN', slots: [slot('RB', ['RB'], P('R', 'RB', 'BUF', 6)), slot('FLEX', ['RB', 'WR', 'TE'], P('F', 'WR', 'BUF', 9, 'is out'))], bench: [P('B', 'RB', 'KC', 14), P('W', 'WR', 'KC', 13)] };
+  assert.deepEqual(lineupIssues(L, G, now, 12).map(x => x.msg.slice(0, 18)), ['F is out. Start W ', 'Start B over R at ']);
+  const none = { ...L, bench: [] };
+  assert.deepEqual(lineupIssues(none, G, now, 12).map(x => x.msg), ['F is out. Pick up an RB, WR or TE in ESPN.']);
 });
 
 /* when lineup alerts go out (owner, 2026-11-25): Thursday games -> 6 pm the day before + 1.5 hours before;

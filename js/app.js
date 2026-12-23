@@ -1020,33 +1020,50 @@ function myLineup(me,RL){const act=activeOf(me);RL=RL===undefined?realLineup(S.m
     if(add.length){const ord=['QB','RB','WR','TE','FLEX','SF','K','DST'],sl=[...RL.slots,...add].map((x,i)=>({x,i}));
       sl.sort((a,b)=>(ord.indexOf(a.x.label)-ord.indexOf(b.x.label))||a.i-b.i);RL={...RL,slots:sl.map(o=>o.x)}}}
   return RL?{slots:RL.slots,bench:act.filter(id=>!RL.slots.some(x=>x.p&&x.p.id===id)).sort((a,b)=>nextV(b)-nextV(a)),total:sum(RL.slots.filter(x=>x.p),x=>G[x.p.id].projNext),real:true}:lineup(act,nextV)}
-/* ===== Lineup alerts: only obvious problems in your starting lineup =====
+/* ===== Lineup alerts: problems in your starting lineup =====
    An empty slot, a starter on bye / Out / Suspended / IR / PUP, or a bench player who fits the slot and is projected
-   at least LU_GAP points more AND about double (LU_X) the starter. Close calls never show. Each alert is dropped once
-   the starter's game has kicked off (and nobody is suggested whose own game has started). */
-var LU_GAP=5,LU_X=1.8,LU_BAD={O:'is out',SUS:'is suspended',IR:'is on injured reserve',PUP:'is on the PUP list'};
+   higher: LU_MIN to LU_BIG points more = 'consider' (amber, on the site only), above LU_BIG = 'bench' (red, and also a
+   phone notification, api/_alerts.js). Each alert is dropped once the starter's game has kicked off (and nobody is
+   suggested whose own game has started). */
+var LU_MIN=.7,LU_BIG=2.3,LU_BAD={O:'is out',SUS:'is suspended',IR:'is on injured reserve',PUP:'is on the PUP list'};
 function etMs(day,tm){const d=new Date(day+'T'+tm+':00Z');if(isNaN(d))return NaN;
   const f=z=>new Date(d.toLocaleString('en-US',{timeZone:z}));return d.getTime()+(f('UTC')-f('America/New_York'))}
 function kickedOff(id){const l=liveOf(id);if(l&&l.state&&l.state!=='pre')return true;const p=byId[id];
   if(!p||!G[id]||!G[id].next||WEEK!==DATA.week)return false;const k=KICK[p.t];if(!k||!k[1]||!k[2])return false;const t=etMs(k[1],k[2]);return !isNaN(t)&&Date.now()>=t}
 function luApp(){const a=irApp();return a==='your league app'?'your league app':a}
-function lineupAlerts(LU){if(!LU||!S||!myTeam())return [];const out=[],app=luApp(),used=new Set();
+/* Best set of bench swaps: each slot and each bench player used once, most points gained in total (so a flex spot never
+   takes the only player who could fix another spot). E: [{i: slot, b: bench id, w: gain}]. Same as swapsFor in api/_alerts.js. */
+function luSwaps(E){let M=[];for(;;){
+  const at=new Map();let end=null,ch=true;E.forEach(e=>{if(!M.some(m=>m.i===e.i))at.set(e.i,{g:0,path:[]})});
+  while(ch){ch=false;E.forEach(e=>{const s=at.get(e.i);if(!s||M.includes(e))return;const g=s.g+e.w,m=M.find(x=>x.b===e.b);
+    if(!m){if(g>(end?end.g:0))end={g,path:[...s.path,e]}}
+    else if(!at.has(m.i)||g-m.w>at.get(m.i).g){at.set(m.i,{g:g-m.w,path:[...s.path,e,m]});ch=true}})}
+  if(!end)return M;M=[...M.filter(m=>!end.path.includes(m)),...end.path.filter(e=>!M.includes(e))]}}
+function lineupAlerts(LU){if(!LU||!S||!myTeam())return [];const out=[],app=luApp(),open=[];
   const elig=x=>x.el||ELIG[x.label]||[x.label],pj=id=>G[id]?G[id].projNext||0:0;
   const pickTxt=x=>{const pos=elig(x).map(p=>p==='DST'?'defense':p==='K'?'kicker':p);return (pos[0]==='RB'?'an ':'a ')+(pos.length>1?pos.slice(0,-1).join(', ')+' or '+pos.slice(-1):pos[0])};
   const ok=id=>{const g=G[id];return g&&g.next&&!LU_BAD[stOf(id)]&&!kickedOff(id)};
-  const best=(x,skip)=>LU.bench.filter(id=>byId[id]&&elig(x).includes(byId[id].pos)&&ok(id)&&!used.has(id)&&id!==skip).sort((a,b)=>pj(b)-pj(a))[0];
   LU.slots.forEach((x,i)=>{const lab=x.label==='SF'?'superflex':x.label;
-    if(!x.p){const b=best(x);if(b){used.add(b);out.push({i,kind:'empty',k:`lu-${WEEK}-${i}-empty-${b}`,sub:b,msg:`Your ${lab} is empty. Start ${byId[b].n} in ${app}.`})}
-      else out.push({i,kind:'empty',k:`lu-${WEEK}-${i}-empty`,msg:`Your ${lab} is empty. Pick up ${pickTxt(x)} in ${app}.`});return}
-    const id=x.p.id;if(kickedOff(id))return;const s=stOf(id),bye=G[id]&&!G[id].next,why=bye?'is on bye':LU_BAD[s];
-    if(why){const b=best(x,id);if(b)used.add(b);out.push({i,kind:bye?'bye':'out',k:`lu-${WEEK}-${i}-${bye?'bye':s}-${id}`,start:id,sub:b,msg:`${x.p.n} ${why}. ${b?`Start ${byId[b].n} in ${app}.`:`Pick up ${pickTxt(x)} in ${app}.`}`});return}
-    const sp=pj(id),b=best(x,id);if(!b)return;const bp=pj(b);
-    if(bp>=sp+LU_GAP&&bp>=sp*LU_X){used.add(b);out.push({i,kind:'bench',k:`lu-${WEEK}-${i}-bench-${id}-${b}`,start:id,sub:b,msg:`Start ${byId[b].n} over ${x.p.n} at ${lab} in ${app} (${f1(bp)} vs ${f1(sp)} projected).`})}});
+    if(!x.p){open.push({i,x,lab,fix:1});return}
+    const id=x.p.id;if(kickedOff(id))return;const s=stOf(id),bye=G[id]&&!G[id].next;
+    open.push({i,x,id,lab,s,bye,fix:(bye?'is on bye':LU_BAD[s])||0})});
+  /* Who comes in where: the best combination, each bench player used once. Filling a spot that must be fixed comes first, then
+     big gains, then "consider" ones (w is what luSwaps adds up). Gaps (d) are counted in tenths, from the numbers shown. */
+  const t10=id=>Math.round(pj(id)*10),isBig=d=>d>Math.round(LU_BIG*10),pairs=[];
+  open.forEach(o=>LU.bench.forEach(b=>{if(!byId[b]||!elig(o.x).includes(byId[b].pos)||!ok(b))return;
+    const d=t10(b)-(o.fix?0:t10(o.id));if(o.fix||d>=Math.round(LU_MIN*10))pairs.push({...o,b,d,w:o.fix?1e10+d*1e4:isBig(d)?d*1e4:d})}));
+  const M=luSwaps(pairs);
+  open.filter(o=>o.fix).forEach(({i,x,id,lab,s,bye,fix})=>{const m=M.find(e=>e.i===i),b=m&&m.b,act=b?`Start ${byId[b].n} in ${app}.`:`Pick up ${pickTxt(x)} in ${app}.`;
+    if(!x.p)out.push({i,kind:'empty',k:`lu-${WEEK}-${i}-empty${b?'-'+b:''}`,sub:b,msg:`Your ${lab} is empty. ${act}`});
+    else out.push({i,kind:bye?'bye':'out',k:`lu-${WEEK}-${i}-${bye?'bye':s}-${id}`,start:id,sub:b,msg:`${x.p.n} ${fix}. ${act}`})});
+  M.filter(e=>!e.fix).sort((a,b)=>b.d-a.d||a.i-b.i).forEach(({i,x,id,lab,b,d})=>{
+    const big=isBig(d),nums=`(${f1(pj(b))} vs ${f1(pj(id))} projected)`;
+    out.push({i,kind:big?'bench':'consider',k:`lu-${WEEK}-${i}-${big?'bench':'consider'}-${id}`,start:id,sub:b,msg:`${big?'Start':'Consider'} ${byId[b].n} over ${x.p.n} at ${lab} in ${app} ${nums}.`})});
   return out}
 function renderTeam(){
   const me=myTeam(),st=teamStats(),mine=st.rows.find(r=>r.T.id===S.me),RL=realLineup(S.me);
   const IRS=irState(me),act=activeOf(me);
-  const LU=myLineup(me,RL),LA=lineupAlerts(LU),flag=new Set(LA.map(a=>a.i));
+  const LU=myLineup(me,RL),LA=lineupAlerts(LU),flag=new Map(LA.map(a=>[a.i,a.kind==='consider'?' lu-flag lu-cons':' lu-flag']));
   const started=LU.slots.filter(x=>x.p&&liveOf(x.p.id)),actual=sum(started,x=>liveOf(x.p.id).pts);
   $('team-title').textContent=me.name;$('team-kicker').textContent=`${S.league.name||'My League'} · Week ${WEEK}`;
   const sim=simulate();const byes=me.players.filter(id=>!G[id].next).length,tags=me.players.filter(id=>G[id].tag).length;
@@ -1056,10 +1073,10 @@ function renderTeam(){
    <div class="tile"><div class="lab">Playoff odds</div><div class="val">${sim?pct(sim[S.me].playoff):'-'}</div><div class="sub">Record ${recTxt(S.me)} · power rank #${mine.rank}</div></div>
    <div class="tile"><div class="lab">Weakest spot</div><div class="val">${weak}</div><div class="sub">${sgn(mine.rel[weak])} pts/wk vs. league average</div></div>
    <div class="tile"><div class="lab">Byes and alerts</div><div class="val">${byes}<span class="muted" style="font-size:20px"> / ${tags}</span></div><div class="sub">Players on bye · buy/sell alerts</div></div>`;
-  const row=(label,p,i)=>p?`<div class="lrow${flag.has(i)?' lu-flag':''}" data-open="${p.id}"><span class="slot">${label}</span><div class="pl">${avInj(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${p.id}">${esc(p.n)}</button>${tagHtml(p.id,label!=='BN')}${irPill(p.id,IRS)}</span><span class="psub">${p.pos}${V.posRank[p.id]} · ${liveOf(p.id)?liveTxt(p.id)+(liveOf(p.id).state==='post'?'':' live'):oppHtml(p.id)}</span></div></div>${lprojHtml(p.id)}</div>`
-    :`<div class="lrow${flag.has(i)?' lu-flag':''}" style="cursor:default"><span class="slot">${label}</span><span class="empty">Empty. Add a player who fits this slot.</span><span></span></div>`;
+  const row=(label,p,i)=>p?`<div class="lrow${flag.get(i)||''}" data-open="${p.id}"><span class="slot">${label}</span><div class="pl">${avInj(p)}<div class="meta"><span style="display:flex;gap:6px;align-items:center;min-width:0"><button class="pname" data-open="${p.id}">${esc(p.n)}</button>${tagHtml(p.id,label!=='BN')}${irPill(p.id,IRS)}</span><span class="psub">${p.pos}${V.posRank[p.id]} · ${liveOf(p.id)?liveTxt(p.id)+(liveOf(p.id).state==='post'?'':' live'):oppHtml(p.id)}</span></div></div>${lprojHtml(p.id)}</div>`
+    :`<div class="lrow${flag.get(i)||''}" style="cursor:default"><span class="slot">${label}</span><span class="empty">Empty. Add a player who fits this slot.</span><span></span></div>`;
   $('lineup').innerHTML=LU.slots.map((s,i)=>row(s.label,s.p,i)).join('');
-  const lb=$('lu-alert');if(lb){lb.hidden=!LA.length;lb.innerHTML=LA.map(a=>`<p class="lu-a" role="status"><i aria-hidden="true">!</i><span>${esc(a.msg)}</span></p>`).join('')}
+  const lb=$('lu-alert');if(lb){lb.hidden=!LA.length;lb.innerHTML=LA.map(a=>`<p class="lu-a${a.kind==='consider'?' lu-cons':''}" role="status"><i aria-hidden="true">!</i><span>${esc(a.msg)}</span></p>`).join('')}
   $('lineup-total').textContent=f1(started.length?actual:LU.total);$('lineup-total-lab').textContent=started.length?'Score so far':LU.real?'Projected total · your lineup':'Projected total';$('lineup-total-sub').textContent=started.length?'proj '+f1(LU.total):'';
   $('bench').innerHTML=LU.bench.length?LU.bench.map(id=>row('BN',byId[id])).join(''):'<p class="empty">No bench players yet.</p>';
   renderIR(me,IRS);
@@ -3114,9 +3131,9 @@ function alertsLive(){const raw=alertsList(),now=Date.now(),m={...alertTimes()},
   if(ch)acctSet('alertT',m);
   const L=raw.filter(a=>!alertExpired(m[a.k],now));return {L,seen:new Set(L.filter(a=>m[a.k]&&m[a.k].s).map(a=>a.k))}}
 function alertsList(){const me=S&&myTeam&&myTeam();if(!me||!V||!G)return [];const out=[],RL=realLineup(S.me),lu=RL||lineup(me.players,projV),st=new Set(lu.slots.filter(x=>x.p).map(x=>x.p.id));
-  /* lineup alerts first: empty slots, starters who can't play, obvious bench upgrades (fix it in Sleeper/ESPN) */
-  const LA=lineupAlerts(myLineup(me,RL)),laStart=new Set(LA.map(a=>a.start).filter(Boolean));
-  LA.forEach(a=>out.push({k:a.k,lvl:'bad',t:a.kind==='empty'?'Empty lineup slot':a.kind==='bench'?'Lineup fix':'Starter can\'t play',d:a.msg,open:a.sub||a.start||''}));
+  /* lineup alerts first: empty slots, starters who can't play, bench players projected higher (fix it in Sleeper/ESPN) */
+  const LA=lineupAlerts(myLineup(me,RL)),laStart=new Set(LA.filter(a=>a.kind!=='consider').map(a=>a.start).filter(Boolean));
+  LA.forEach(a=>out.push({k:a.k,lvl:a.kind==='consider'?'warn':'bad',t:a.kind==='empty'?'Empty lineup slot':a.kind==='consider'?'Consider changing':a.kind==='bench'?'Lineup fix':'Starter can\'t play',d:a.msg,open:a.sub||a.start||''}));
   me.players.forEach(id=>{const p=byId[id],g=G[id];if(!p||!g)return;const s=stOf(id);
     if(laStart.has(id)){}
     else if(st.has(id)&&s&&s!=='Q')out.push({k:`out-${WEEK}-${id}-${s}`,lvl:'bad',t:`${p.n}: ${ST_LABEL[s].toLowerCase()}`,d:RL?'He is in your starting lineup. Swap him out.':'One of your usual starters. Your lineup on My Team already works around him.',open:id});

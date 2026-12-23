@@ -2371,6 +2371,11 @@ body[data-tab="news"] .tmn-chips{display:none}
 .lrow.lu-flag{box-shadow:inset 3px 0 0 var(--bad);background:linear-gradient(90deg,var(--bad-soft),transparent 70%);padding-left:8px;margin-left:-8px}
 .lrow.lu-flag .slot{position:relative}
 .lrow.lu-flag .slot::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--surface)}
+/* amber: a bench player is projected a little higher ("consider changing") */
+.lu-a.lu-cons{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.lu-a.lu-cons i{background:var(--warn);color:var(--surface)}
+.lrow.lu-flag.lu-cons{box-shadow:inset 3px 0 0 var(--warn);background:linear-gradient(90deg,var(--warn-soft),transparent 70%)}
+.lrow.lu-flag.lu-cons .slot::after{background:var(--warn)}
 @media (max-width:700px){.lu-a{font-size:13px;padding:9px 12px}}
 
 /* Subscription: pricing grid (Annual Savings Pricing Grid layout) */
