@@ -336,8 +336,8 @@ const cleanLine = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0,
    saved before that is used. v9: every number and prediction has to be in the source (backed, api/_ai.js) */
 const rk = x => (x.pay ? 'v9p|' : 'v9|') + x.u + '|' + normName(x.n);   /* one per story and player, so the first person to ask can't decide who it is about */
 /* old recaps that said "headline only / no details" instead of describing the story: written again */
-const RC_EMPTY = /\b((does not|doesn't) (directly )?(provide|contain|concern|include)|no (specific|new) (news|updates?|details?|information)|(is|was|are) mentioned in|the (story|article) (mentions|primarily|is about)|headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
-const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
+const RC_EMPTY = /\b((does not|doesn't) (directly )?(provide|contain|concern|include)|no (specific|new) (news|updates?|details?|information)|(is|was|are) (not |only )?mentioned (in|by)|the (story|article) (mentions|primarily|is about)|headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
+const rcBad = v => !v || !v.t || RC_EMPTY.test(v.t) || (v.pts || []).some(p => RC_EMPTY.test(p));
 const RC_KIND = { move: 'move', discipline: 'disc', disc: 'disc', game: 'game', team: 'team', news: 'news', trade: 'trade', injury: 'inj', inj: 'inj', role: 'role' };
 async function recapAll(req, items) {
   const out = {}, todo = [], at = x => x.k || x.u;   /* k: the page's own name for the story and player, sent back as is */
