@@ -3,20 +3,12 @@
 // (or APIKEY1) environment variable, never in the browser.
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
+import { aiViewer, aiSpend, AI_LIMIT_TXT } from './_ai_guard.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY || process.env.APIKEY1;
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const MAX_PROMPT = 60000;          // characters
-const MAX_IMAGES = 2;
-const PER_IP_PER_HOUR = 40;        // simple abuse guard (per server instance)
-
-const hits = new Map();
-function limited(ip) {
-  const now = Date.now(), hour = 3600e3;
-  const list = (hits.get(ip) || []).filter(t => now - t < hour);
-  list.push(now); hits.set(ip, list);
-  return list.length > PER_IP_PER_HOUR;
-}
+const MAX_PROMPT = 40000;          // characters. The longest real one (a big league with a full page of news) is about 34,000
+const MAX_IMAGE = 3e6;             // characters of base64, about 2 MB. The page shrinks a screenshot well below that before sending it
 
 function parseJSON(text) {
   try { return JSON.parse(text); } catch {}
@@ -34,20 +26,23 @@ async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!API_KEY) return res.status(503).json({ code: 'not_configured', error: 'AI is not set up yet.' });
 
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown';
-  if (limited(ip)) return res.status(429).json({ code: 'rate_limited', error: 'Too many AI requests. Try again later.' });
+  const who = await aiViewer(req, res); if (!who) return;          // signed-in accounts only, during the beta too
 
-  const { prompt, images = [] } = req.body || {};
+  const { prompt } = req.body || {}, images = Array.isArray(req.body && req.body.images) ? req.body.images : [];
   if (typeof prompt !== 'string' || !prompt.trim()) return res.status(400).json({ error: 'Missing prompt' });
   if (prompt.length > MAX_PROMPT) return res.status(413).json({ error: 'Prompt too long' });
 
   const content = [];
-  for (const img of images.slice(0, MAX_IMAGES)) {
+  for (const img of images.slice(0, 1)) {                          // the site only ever sends one screenshot
+    if (img && typeof img.data === 'string' && img.data.length > MAX_IMAGE) return res.status(413).json({ error: 'Picture too large' });
     if (img && typeof img.data === 'string' && /^image\/(png|jpeg|gif|webp)$/.test(img.media_type)) {
       content.push({ type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } });
     }
   }
   content.push({ type: 'text', text: prompt });
+
+  const stop = await aiSpend('ask', who.id);
+  if (stop) return res.status(429).json({ code: stop === 'hour' ? 'rate_limited' : 'daily_limit', error: AI_LIMIT_TXT[stop] });
 
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -77,5 +72,5 @@ async function handler(req, res) {
 
 export const config = { maxDuration: 60 };
 
-/* GET only says whether the AI is set up. Asking it anything is Pro: refused for signed-out visitors and free accounts once the beta switch is off (api/_plan.js) */
+/* GET only says whether the AI is set up. Asking it anything takes a signed-in account, always (api/_ai_guard.js), and Pro once the beta switch is off (api/_plan.js) */
 export default withSentry(proOnly(handler, req => req.method !== 'GET'), 'ai');

@@ -108,3 +108,13 @@ When the last game of the week ends (normally Monday night), the site keeps show
 - **After Week 18** the site stays on Week 18 (`scripts/update_data.py` and `js/app.js`).
 - **Leagues without platform data** no longer crash once the NFL has played more weeks than the made-up schedule has.
 - **When merging into `offseason-main`:** `js/offnews.js` must pass `sg` along if it asks for summaries, and `js/playoffs.js` must load before `js/app.js`.
+
+## AI costs (2026-12-23)
+
+- **Only signed-in accounts can spend AI money**, during the beta too: the AI Helper, trade requests and screenshots (`/api/ai`) and one player's news (`/api/news?name=`). The rules live in `api/_ai_guard.js`. `tmFetch` in `js/plan.js` always sends the sign-in for these two, and only these two, because a request with a sign-in can't use the shared cache.
+- **Limits:** 20 AI requests an hour and 40 a day per account, 300 a day for the whole site. A player's news is far cheaper: 120 an hour and 150 a day per account, 1,500 a day for the site. The daily counts are one row each in `shared_kv` (`ai_use:ask`, `ai_use:news`), overwritten every day, with a scrambled account id. No new table. Past the limit, player news still shows plain headlines.
+- A made-up player name gets plain headlines and never reaches the AI. Requests are capped at 40,000 characters and one screenshot.
+- News summaries (`?recap=1`) were already limited to stories the server found.
+- **The last safety net is the monthly spend limit on the AI account**, set in its console under Spend limits.
+- **When merging into `offseason-main`:** `api/take.js` calls the AI too and needs the same guard.
+- Test: `node scripts/test-ai-guard.mjs`.

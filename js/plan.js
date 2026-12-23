@@ -42,9 +42,10 @@ function tmPlanKey(){if(!tmUser())return 'none';if(TM_PLAN.uid===tmUser().id&&TM
 function tmPrices(){let v=null;try{v=window.posthog&&posthog.getFeatureFlag?posthog.getFeatureFlag('price-test'):null}catch(e){}
   return {variant:v==='higher'?'higher':'base',...(v==='higher'?TM_PRICES.higher:TM_PRICES.base)}}
 
-/* the person's own sign-in token, sent with Pro data requests once the beta is over (during it nothing changes) */
+/* the person's own sign-in token, sent with Pro data requests once the beta is over. The two that use the AI always send it,
+   because the server only spends AI money for signed-in accounts (api/_ai_guard.js) */
 async function tmToken(){try{if(typeof SB!=='undefined'&&SB&&tmUser()){const {data}=await SB.auth.getSession();return (data&&data.session&&data.session.access_token)||''}}catch(e){}return ''}
-async function tmFetch(url,opts){if(TM_PLAN.beta===true||!tmUser())return fetch(url,opts);
+async function tmFetch(url,opts){if((TM_PLAN.beta===true&&!/^\/api\/(ai$|news\?name=)/.test(url))||!tmUser())return fetch(url,opts);
   const t=await tmToken();if(!t)return fetch(url,opts);
   const o={...(opts||{})};o.headers={...(o.headers||{}),authorization:'Bearer '+t};return fetch(url,o)}
 

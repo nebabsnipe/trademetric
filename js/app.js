@@ -1395,7 +1395,7 @@ async function twSubmit(raw){const text=String(raw||'').replace(/\s+/g,' ').trim
   let p=null,bad='';
   try{if(!AI)throw {code:'no_ai'};let d;try{d=await AI.json(twPrompt(text))}catch(e){if(e&&e.code==='invalid_json'&&e.text)d=looseJSON(e.text);else throw e}
     p=twClean(d);if(twBlank(p)){p=null;bad='Couldn\'t tell what you\'re looking for. Try naming a position or a player.'}}
-  catch(e){bad=e&&e.code==='rate_limited'?'Too many requests right now. Your trade ideas are unchanged.':'Couldn\'t read that request right now. Your trade ideas are unchanged.'}
+  catch(e){bad=e&&['rate_limited','daily_limit','signed_out'].includes(e.code)?aiStop(e)+' Your trade ideas are unchanged.':'Couldn\'t read that request right now. Your trade ideas are unchanged.'}
   if(TW.key!==key)return;TW.busy=false;
   if(p){TW.prefs=p;TW.text=text;TW.loose=false;sugSkip=0;twSave()}else TW.err=bad;
   if(tab==='trade')renderTrade();else twPaint()}
@@ -1548,6 +1548,8 @@ const ServerAI={
     if(!r.ok)throw {code:j.code||'error',message:j.error||'AI request failed',text:j.text};
     return j.data},
   async limits(){return {images:true}}};
+/* why the server didn't ask the AI, in plain words */
+const aiStop=e=>e.code==='signed_out'?'Your sign-in has run out. Reload the page and sign in again.':e.code==='daily_limit'?'You\'ve reached today\'s AI limit. Try again tomorrow.':'Too many AI requests at once. Try again in a little while.';
 function blobToB64(b){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>{const u=String(f.result);ok({media_type:b.type||'image/png',data:u.slice(u.indexOf(',')+1)})};f.onerror=no;f.readAsDataURL(b)})}
 (async()=>{
   try{const r=await fetch('/api/ai');if(r.ok&&(await r.json()).ok)AI=ServerAI}catch(e){}
@@ -1631,7 +1633,7 @@ Reply with JSON only, in this shape:
  "followups": ["2 or 3 short follow-up questions I might ask next"]}
 List 1 to 4 players, each once. In trade answers mark players to get as "Target" and players to give as "Offer". Only include actions that match your advice and use exact names from the data.`;
   try{entry.data=await AI.json(prompt);entry.status='done'}
-  catch(e){if(e&&e.code==='invalid_json'&&e.text){entry.data=looseJSON(e.text)||{headline:'Answer',answer:e.text};entry.status='done'}else{entry.status='error';entry.msg=e&&e.code==='not_granted'?'The AI Helper needs your permission to use Claude. Ask again to allow it.':e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':'The AI Helper could not answer. Try again.'}}
+  catch(e){if(e&&e.code==='invalid_json'&&e.text){entry.data=looseJSON(e.text)||{headline:'Answer',answer:e.text};entry.status='done'}else{entry.status='error';entry.msg=e&&e.code==='not_granted'?'The AI Helper needs your permission to use Claude. Ask again to allow it.':e&&['rate_limited','daily_limit','signed_out'].includes(e.code)?aiStop(e):'The AI Helper could not answer. Try again.'}}
   finally{asking=false;$('helper-ask').disabled=!AI;S.chat=S.chat.slice(-20);save();renderAnswers();renderHist()}
 }
 function actionsFor(d){const out=[];(d.actions||[]).forEach(a=>{if(!a||!a.type)return;
@@ -1671,7 +1673,7 @@ Reply with JSON only: {"team_name":"the fantasy team's name if shown, otherwise 
     try{r=await AI.json(prompt,{images:[blob]})}catch(e){if(e&&e.code==='invalid_json'&&e.text)r=looseJSON(e.text);else throw e}
     const items=[],seen=new Set();((r&&r.players)||[]).forEach(x=>{if(!x||!x.name)return;const m=matchName(x.name,x.pos,x.nfl_team);if(m.id&&seen.has(m.id))return;if(m.id)seen.add(m.id);items.push({read:String(x.name),pos:x.pos||'',nfl:x.nfl_team||'',id:m.id,sugg:m.sugg,on:!!m.id})});
     shotState=items.length?{team,status:'review',img,items,teamName:(r&&r.team_name)||''}:{team,status:'error',img,msg:'No players found in that image. Try a clearer screenshot that shows the player names.'}}
-  catch(e){shotState={team,status:'error',img,msg:e&&e.code==='not_granted'?'Allow TradeMetric to send the image to Claude, then try again.':e&&e.code==='rate_limited'?'Too many requests. Wait a moment and try again.':'Could not read that screenshot. Try again, or add players by name below.'}}
+  catch(e){shotState={team,status:'error',img,msg:e&&e.code==='not_granted'?'Allow TradeMetric to send the image to Claude, then try again.':e&&['rate_limited','daily_limit','signed_out'].includes(e.code)?aiStop(e):'Could not read that screenshot. Try again, or add players by name below.'}}
   renderShot();
 }
 
