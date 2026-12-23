@@ -1,6 +1,8 @@
 # Claude's working files. Needed in the repo, not on the website.
 /.claude
 /.impeccable
+/.mcp.json
+/components.json
 
 # Same as .gitignore, for deploys made from a computer with the Vercel CLI.
 raw/

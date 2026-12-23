@@ -22,6 +22,12 @@ TradeMetric (trademetric.app) is a paid fantasy football trade analyzer. Hosted 
 - If Codex isn't installed or signed in, say the review didn't happen. Never skip it silently.
 - Leave the Codex review gate off.
 
+## Design tools
+- Before any visual work, read the `trademetric-design` skill (`.claude/skills/trademetric-design`). It says which tool fits which job and the order to work in.
+- Use the design skills and connectors whenever they make the result better, without asking first. Ask before anything that costs money.
+- In the repo: `impeccable`, `ui-ux-pro-max`, `web-design-guidelines`, `fontpool-typography`, and three servers in `.mcp.json` (`magicui`, `shadcn` for React Bits and Canvas UI, `fontpool`). The versions are pinned; don't move them to `@latest`.
+- The rules in this file beat anything a design skill suggests.
+
 ## Feature plans and history
 Longer plans and build notes are in `docs/`: offseason mode, season recap, trade visuals, advanced stats, accounts, account sync, push notifications, emails, and a running feature-notes list. Read the relevant one before working on that area, and update it when something ships or a decision changes.
 
