@@ -10,7 +10,8 @@
   var AUTOPLAY = !reduce;
   var QS = new URLSearchParams(location.search);
   var REEL = QS.has('reel');            // the designed preview on the site's Recap tab: js/recap-reel.js moves this page's cards around like a short video
-  var TAB = QS.has('tab');              // the live clip in the Recap tab's frame (js/recap-tab.js): plays the cards in order and loops, keeps its top bar, and takes orders from the site
+  var TAB = QS.has('tab');              // the live clip in the Recap tab's frame (js/recap-tab.js): plays the cards in order once, keeps its top bar, and takes orders from the site
+  var STILL = TAB && QS.has('still');   // the clip has already played by itself since this person signed in: open on a finished card and stay there
   var MINI = QS.get('mini');            // a side card's small preview on the Recap tab: one card (by key), still on its finished frame until the site asks it to play once
   var SHOT = QS.get('shot');            // Save card (js/recap-save.js): one card (by key) on its finished frame, off screen, with no top bar and a small footer, ready to be turned into an image
   var DEMO = QS.has('demo') || REEL || TAB || !!MINI || !!SHOT;    // a silent preview in a small frame: plays by itself, nothing in it can be pressed
@@ -175,7 +176,8 @@
       setV('defFrom', ord(df.rankBefore));
       setV('defTo', ord(df.rankFinal));
       setV('finishLbl', done ? 'Finish' : 'Now');
-      setV('defLine', 'You were ' + ord(df.rankBefore) + ' when you made this deal. ' + (done ? 'You finished ' : "You're ") + ord(df.rankFinal) + (done ? '.' : ' now.'));
+      all('[data-rank]').forEach(function (el) { el.style.fontSize = Math.max(df.rankBefore, df.rankFinal) > 9 ? '66px' : '92px'; });   // two-digit places: both still fit side by side
+      setV('defLine', df.rankBefore === df.rankFinal ? 'You were ' + ord(df.rankBefore) + ' when you made this deal, and ' + (done ? "that's where you finished." : 'you still are.') : 'You were ' + ord(df.rankBefore) + ' when you made this deal. ' + (done ? 'You finished ' : "You're ") + ord(df.rankFinal) + (done ? '.' : ' now.'));
     }
     // 6: biggest fleece
     if (T.fleece) {
@@ -187,6 +189,7 @@
       renderList('flLose', fl.loser.got.map(pp));
       setStamp('flWin', fl.winner.grade);
       setStamp('flLose', fl.loser.grade);
+      setV('flLine', fl.winner.valueShare >= 65 ? 'Daylight robbery. No refunds.' : 'Closer than it sounds.');
       setV('flWinPct', fl.winner.valueShare);
       setV('flLosePct', fl.loser.valueShare);
       one('[data-bar="fleece"]').style.width = fl.winner.valueShare + '%';
@@ -493,6 +496,7 @@
       if (MINI) { st.elapsed = e; draw(); if (e >= Math.min(CARDS[st.card].dur, 9000)) settle(); }
       else if (TAB && !AUTOPLAY) { if (e < 20000) { st.elapsed = e; draw(); } }
       else if (REEL) { if (e < 60000) { st.elapsed = e; draw(); } }   // the reel decides when the card changes
+      else if (TAB && st.card === LAST && e >= 6000) { stopClip(); tellSite({ rc: 'ended' }); }   // plays through once, then rests on the last card
       else if (DEMO && st.card === LAST && e >= 6000) { jumped = false; show(0); }
       else if (AUTOPLAY && st.card < LAST && e >= CARDS[st.card].dur) show(st.card + 1);
       else if (e < 20000) { st.elapsed = e; draw(); }
@@ -710,9 +714,12 @@
   function freeze() { anims().forEach(function (a) { try { if (a.effect.getComputedTiming().iterations === Infinity) a.pause(); else a.finish(); } catch (e) {} }); }
   // a card on its finished frame: counts at their final value, every animation done, nothing looping
   function settle() { miniOn = false; st.paused = true; st.elapsed = 20000; draw(); freeze(); requestAnimationFrame(freeze); }
+  // the clip is done playing by itself: it rests on a finished card and its pause button goes (the site's Watch again button is the way to replay)
+  function stopClip() { settle(); jumped = true; setIf('paused', true); setIf('playing', false); one('[data-act="togglePause"]').style.visibility = 'hidden'; tellSite({ rc: 'paused', on: true }); }
   if (TAB || MINI) window.addEventListener('message', function (ev) {
     var d = ev.data; if (ev.origin !== location.origin || ev.source !== window.parent || !d || !running) return;
     if (TAB && d.rc === 'go') { var gi = Math.max(0, Math.min(LAST, +d.i || 0)); if (d.pause) { st.paused = true; show(gi); st.elapsed = 20000; draw(); jumped = true; setIf('paused', true); setIf('playing', false); tellSite({ rc: 'paused', on: true }); } else { jumped = false; show(gi); } }
+    else if (TAB && d.rc === 'stop') stopClip();
     else if (TAB && d.rc === 'toggle') ACTIONS.togglePause();
     else if (TAB && d.rc === 'hold') held = !!d.on;
     else if (MINI && d.rc === 'play' && !miniOn && !reduce) { var c = CARDS[st.card]; miniOn = true; setIf(c.flag, false); void root.offsetWidth; st.paused = false; show(st.card); }
@@ -747,10 +754,13 @@
     if (running) return;
     onCover = false; setIf('cover', false); setIf('ready', true);
     running = true;
-    setPaused(false);
+    setPaused(STILL);
     // Save card shows on your own recap only: never on the Recap tab's small previews, and never for the made-up sample league
     if (saveBtn && !DEMO && D && (!D.sample || LOCAL)) { saveBtn.hidden = false; if (window.rcSave) window.rcSave.warm(); }
     show(s ? s - 1 : 0);
+    if (STILL) stopClip();
+    // a card picked on the Recap tab opens finished and paused, so it doesn't play the rest of the recap by itself
+    else if (s && /[#&]still/.test(location.hash)) { jumped = true; settle(); setIf('paused', true); setIf('playing', false); saveReady(); one('[data-act="togglePause"]').setAttribute('aria-label', 'Resume'); }
     last = performance.now();
     requestAnimationFrame(tick);
     // local testing only: jump to card c (1-based) at time ms, paused, for screenshots

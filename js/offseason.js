@@ -1,8 +1,8 @@
 /* Offseason mode: the mode switch, the offseason Home page and TradeMetric Rankings.
    Loaded after app.js. Styles are in the "Offseason mode" block at the end of css/styles.css.
 
-   TM Score = 40% expert consensus + 27.5% market (ADP) + 32.5% TradeMetric opportunity score.
-   Change the weights in TMO_W. All three parts are put on the same scale (the market's value curve
+   TM Score blends expert consensus, the market (ADP) and the TradeMetric opportunity score.
+   The weights are in TMO_W. All three parts are put on the same scale (the market's value curve
    at each position) before they are blended, so a QB rank and an RB rank mean the same thing.
 
    Preview data note: until offseason consensus and ADP feeds exist, consensus = rest-of-season expert
@@ -26,10 +26,20 @@ function tmoMode(){
   const o=tmoOverride();if(o==='off'||o==='in')return o;
   /* No league connected (signed out, or still on the sample league) -> offseason */
   const hasLeague=typeof USER!=='undefined'&&USER&&typeof S!=='undefined'&&S&&!S.example&&!S.noLeague;
-  return hasLeague?'in':'off';
+  /* the league on screen finished a while ago -> offseason too */
+  return hasLeague&&Date.now()<tmoSeasonEnd()+TMO_OFF_DAYS*864e5?'in':'off';
 }
+/* How long after a league's last playoff week its owner stays on the in-season site before it switches to offseason.
+   The Recap tab opens as soon as the league ends, so it can be watched during these days. */
+var TMO_OFF_DAYS=7;
+/* when the league on screen ends (S.real.endAt, set by the league sync in js/app.js). A league that doesn't say (typed in
+   by hand, or a private one that can't be read) counts as over at the regular season's end, which makes it mid-January. */
+function tmoSeasonEnd(){return (S.real&&S.real.endAt)||lgWeekEnd(18)}
+function tmoLeagueOver(){return tmoSignedIn()&&typeof S!=='undefined'&&!!S&&!S.example&&!S.noLeague&&!!(S.real&&S.real.src)&&Date.now()>=tmoSeasonEnd()}
 function tmoApplyMode(){
-  const m=tmoMode();document.body.classList.toggle('mode-off',m==='off');document.body.classList.toggle('mode-in',m==='in');
+  const m=tmoMode(),was=TMO.mode;TMO.mode=m;document.body.classList.toggle('lg-over',tmoLeagueOver());
+  /* the league just switched to offseason while an in-season page was open: go to the offseason Home */
+  if(was==='in'&&m==='off'&&tmoSignedIn()&&['team','trade','season','hub','rankings'].includes(document.body.dataset.tab))setTimeout(()=>{if(tmoMode()==='off')location.hash='home'},0);document.body.classList.toggle('mode-off',m==='off');document.body.classList.toggle('mode-in',m==='in');
   document.body.classList.toggle('tmo-is-pro',tmoIsPro());
   const p=document.getElementById('mode-pill');
   if(p){p.dataset.mode=m;p.querySelector('.mp-l').textContent=m==='off'?'Offseason':'In-season';p.title='Switch to '+(m==='off'?'in-season':'offseason')+' mode'}
@@ -346,10 +356,10 @@ function renderProTab(){
 }
 
 /* ---------- Season Recap, opened on top of the site (the page behind stays, dimmed) ---------- */
-function tmoRecapOpen(card){/* card: start on that card (skips the cover) */
+function tmoRecapOpen(card,still){/* card: start on that card (skips the cover). still: open it finished and paused */
   if(document.getElementById('rcx'))return;
   const w=document.createElement('div');w.id='rcx';w.className='rcx';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Season Recap');
-  w.innerHTML=`<iframe class="rcx-f" title="Season Recap" src="/recap?embed=1${card?'#card='+card:''}" style="color-scheme:light" allow="web-share"></iframe>
+  w.innerHTML=`<iframe class="rcx-f" title="Season Recap" src="/recap?embed=1${card?'#card='+card+(still?'&still':''):''}" style="color-scheme:light" allow="web-share"></iframe>
     <button class="rcx-x" type="button" data-recap-close aria-label="Close recap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   TMO.recapBack=document.activeElement;document.body.appendChild(w);document.documentElement.classList.add('rcx-open');
   const f=w.querySelector('iframe');f.addEventListener('load',()=>{try{f.contentWindow.focus()}catch(e){}});

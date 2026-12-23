@@ -2,13 +2,13 @@
 
 ## Overview
 
-TradeMetric runs year-round. Offseason mode is the **default baseline state** — what every new visitor and unconnected account sees. Connecting an active ESPN league unlocks in-season mode. After a league's season ends (plan: 10 days; owner has also said about a week — confirm), the account auto-flips to full offseason (league stays connected, roster cleared).
+TradeMetric runs year-round. Offseason mode is the **default baseline state** — what every new visitor and unconnected account sees. Connecting an active ESPN league unlocks in-season mode. Seven days after a league's last playoff week, the account switches to offseason by itself (`TMO_OFF_DAYS` in `js/offseason.js`; an earlier plan said 10). The league stays connected. Clearing the roster is not built.
 
 ---
 
 ## Build status (preview branch)
 
-Built on branch **`offseason-mode`** (Vercel preview). Not merged to main. A **Preview** pill shows next to the logo on any host that isn't trademetric.app.
+All offseason work lives on branch **`offseason-main`** (Vercel preview). `offseason-mode` is the old copy; don't use it. Not merged to main. A **Preview** pill shows next to the logo on any host that isn't trademetric.app.
 
 **Done (2026-11-14, commits 50da767, 9a22070):**
 - **Mode pill** in the top bar (Offseason / In-season), click to flip. Override saved as `tm_mode_override`. With no override: signed out or still on the sample league → Offseason; real league → In-season.
@@ -268,4 +268,7 @@ Clean and professional: roomy rows, position color chips (QB purple, RB green, W
 - `offseason-main` = `offseason-mode` plus everything on `main` as of 2026-11-27 (plans and billing, emails, push notifications, trade deadline, error reporting). `offseason-mode` itself was left as it was.
 - Vercel allows 12 server functions, and the two branches together had 14. `/api/take` and `/api/recap` are now answered through `api/draft.js` (the files are `api/_take.js` and `api/_recap.js`, with rewrites in `vercel.json`), the same way `/api/players` goes through `api/market.js`. The addresses the site calls did not change.
 - Page gating: signed-in people go through the plan check (`tmGate` in `js/plan.js`); signed-out visitors see the offseason public pages, plus whatever the plan check opens once the beta ends.
+- **League end (2026-12-23):** each league's end date comes from its own settings (`sleeperEnd`, `espnEnd`, saved as `S.real.endAt`). The day after the title game: the Recap tab appears in the in-season menu, the matchup card and Season Sim say the season is complete. Seven days later: offseason, and old My Team links open the offseason Home. A choice made with the mode pill always wins.
+- **Merged with `main` as of 2026-12-22** (set lineups on the matchup card, best lineups in Season Sim, no trade ideas after the deadline, the finished matchup held for an hour); each was re-tested on this branch.
+- **Checked 2026-12-23** by replaying real finished leagues with the clock moved to January: both platforms, signed in and out, no trades, no wins, 1280 and 390, light and dark. Not checked: a real phone, or a real account on the preview.
 - Not yet checked on a real preview: sign-in, takes, mock drafts and the recap going through the combined function.

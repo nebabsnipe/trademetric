@@ -93,13 +93,19 @@ export async function buildRecap({ league, year, teamId, creds }) {
   const games = (L.schedule || []).filter(g => g.home);
   const byMp = {}; games.forEach(g => (byMp[g.matchupPeriodId] = byMp[g.matchupPeriodId] || []).push(g));
   const doneMps = Object.keys(byMp).map(Number).sort((a, b) => a - b)
-    .filter(mp => byMp[mp].every(g => g.winner && g.winner !== 'UNDECIDED'));
+    // a bye (no opponent) never gets a winner on ESPN, so only real games decide whether a week is finished
+    .filter(mp => { const real = byMp[mp].filter(g => g.away); return real.length && real.every(g => g.winner && g.winner !== 'UNDECIDED'); });
   // only count a week once every week before it is finished too
   const mps = []; for (const mp of doneMps) { if (mp !== mps.length + 1) break; mps.push(mp); }
   const W = mps.length;
   const regWeeks = sch.matchupPeriodCount || 14;
-  const finalMp = Math.max(...Object.keys(byMp).map(Number), 0);
-  const seasonComplete = W > 0 && W === finalMp && !status.isActive;
+  // The season is over once its last matchup is decided. ESPN keeps saying isActive long after a league is finished, so
+  // that is not used. Later rounds can be missing from the schedule until they are set, so the league's own list of
+  // matchup periods says which one is the last, unless ESPN has already moved past the league's final week.
+  const finalSp = status.finalScoringPeriod || 0, past = finalSp > 0 && (status.latestScoringPeriod || 0) > finalSp;
+  const planned = past ? [] : Object.keys(mpSp).map(Number).filter(mp => !finalSp || Math.min(...mpSp[mp]) <= finalSp);
+  const finalMp = Math.max(...Object.keys(byMp).map(Number), ...planned, 0);
+  const seasonComplete = W > 0 && W === finalMp;
   const sps = mps.flatMap(mp => (mpSp[mp] || [mp]).map(sp => ({ sp, mp })));
   const lastSp = Math.max(status.latestScoringPeriod || 0, L.scoringPeriodId || 0, ...sps.map(x => x.sp), 1);
 

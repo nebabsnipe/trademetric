@@ -41,28 +41,18 @@
 .rc-tab.rc-dragging,.rc-tab.rc-dragging *{cursor:grabbing!important}
 .rc-side:focus-visible{border-color:rgba(255,255,255,.7);opacity:1}
 .rc-tab[data-state="unlocked"] .rc-side{cursor:pointer}
-@media (hover:hover){.rc-tab[data-state="unlocked"]:not(.rc-dragging) .rc-side:not([data-off]):hover{translate:0 -6px;opacity:1;filter:none;border-color:rgba(255,255,255,.22)}}
+@media (hover:hover){.rc-tab[data-state="unlocked"]:not(.rc-dragging) .rc-side:not([data-off]):hover{translate:0 -6px;opacity:.85;filter:none;border-color:rgba(255,255,255,.22)}}
 /* the small live copy of the card */
 .rc-prev{position:absolute;inset:0;transition:filter .5s ease var(--d,0ms),transform .5s ease var(--d,0ms)}
 .rc-mini,.rc-clip{position:absolute;left:0;top:0;width:390px;height:844px;border:0;background:transparent;pointer-events:none;color-scheme:light;
   transform:scale(var(--rc-fs));transform-origin:0 0;opacity:0;transition:opacity .4s ease}
 .rc-mini[data-on],.rc-clip[data-on]{opacity:1}
-/* the caption strip pinned to the bottom of each side card */
-.rc-cap{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px;padding:11px 14px 12px;border-radius:16px;text-align:left;
-  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
-  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
-.rc-cap-n{display:flex;align-items:center;gap:7px;font:700 11px var(--f-body);letter-spacing:.16em;color:var(--rc-muted);font-variant-numeric:tabular-nums}
-.rc-cap-t{font:600 19px/1.15 var(--f-body);color:var(--rc-text);text-wrap:balance}
-.rc-lock{flex:none;transition:opacity .4s ease var(--d,0ms)}
-.rc-tab[data-state="unlocked"] .rc-lock{opacity:0}
 /* before the recap has been watched the previews are blurred; unlocking lifts the blur one card after another (--d, set by js) */
 .rc-tab[data-state="locked"] .rc-prev{filter:blur(10px);transform:scale(1.08)}
 .rc-shake{animation:rc-shake .36s ease}
 /* the unlock reveal, once, when the user comes back out of the recap (--d: nearest cards first, set by js) */
 .rc-revealing .rc-prev{animation:rc-reveal .7s cubic-bezier(.22,1,.36,1) var(--d,0ms) both}
-.rc-revealing .rc-cap{animation:rc-reveal-cap .6s cubic-bezier(.22,1,.36,1) calc(var(--d,0ms) + 120ms) both}
 @keyframes rc-reveal{from{filter:blur(10px);opacity:.55;transform:translateY(10px) scale(1.06)}to{filter:blur(0);opacity:1;transform:none}}
-@keyframes rc-reveal-cap{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes rc-shake{0%,100%{translate:0 0}25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
 
 /* the frame: hugs the clip, which fills it edge to edge */
@@ -161,7 +151,6 @@ body[data-tab="recap"].rc-on main{padding-block:18px 24px}
   .rc-tab.rc-has-save{--rc-vh:min(clamp(300px,calc(100vh - 432px),600px),calc((100vw - 132px) * 844 / 390))}
 }
 @media (prefers-reduced-motion:reduce){
-  .rc-side,.rc-prev,.rc-lock,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip,.rc-savev,.rc-savep,.rc-savev-i>*,.rc-vtoast{transition:none!important}
+  .rc-side,.rc-prev,.rc-arrow,.rc-again,.rc-again-i,.rc-mini,.rc-clip,.rc-savev,.rc-savep,.rc-savev-i>*,.rc-vtoast{transition:none!important}
   .rc-again:hover .rc-again-i{transform:none}
-  .rc-shake,.rc-revealing .rc-prev,.rc-revealing .rc-cap{animation:none}
-}
+  .rc-shake,.rc-revealing .rc-prev,}

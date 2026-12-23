@@ -2494,6 +2494,8 @@ body[data-tab="news"] .tmn-chips{display:none}
 body.mode-off .nav .off-only{display:inline-flex}
 body.mode-off .nav button[data-tab]:not(.off-only){display:none}
 body.mode-off #week-pill{display:none}
+/* the league has ended but the site is still in-season for a few days: the Recap tab is open too */
+body.lg-over:not(.mode-off) .nav [data-tab="recap"]{display:inline-flex;order:8}
 /* signed out on a public page: show the nav and a Sign in button */
 body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) .nav{display:flex}
 body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) #acct-btn{display:inline-flex;align-items:center}
@@ -2701,6 +2703,7 @@ html.rcx-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.rcx{animation:none}.tmo-rcp-phone{transition:none}}
 /* the phone More sheet lists the offseason tools in offseason mode and the league pages in-season */
 body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
+body.lg-over:not(.mode-off) .m-sheet [data-m="recap"]{display:flex}
 .m-sheet .nav-lock{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:99px}
 .m-sheet .nav-lock svg{width:11px;height:11px;color:inherit}
 
@@ -2734,7 +2737,7 @@ body.mode-off .m-sheet .m-in,body:not(.mode-off) .m-sheet .m-off{display:none}
   .tmo-why-in,.tmo-facts{grid-template-columns:1fr}.tmo-wb{grid-template-columns:110px 1fr 30px}
   .tm-toolbar .seg{width:100%;overflow-x:auto}
   .tmo-why-in{gap:18px}
-  body.mode-off .nav .pro-tab{display:none}
+  body.mode-off .nav .pro-tab,body.lg-over:not(.mode-off) .nav [data-tab="recap"]{display:none}
   body.mode-off .nav,body.signed-out.mode-off:is([data-tab="home"],[data-tab="tmrank"],[data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   body:is([data-tab="recap"],[data-tab="drafttools"],[data-tab="leaguefit"]) .nav-more{opacity:1;color:var(--accent)}
   .tmo-pp-main{padding:26px 20px 24px;border-radius:12px}

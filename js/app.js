@@ -555,7 +555,7 @@ function rosterChanged(T,ids){const a=[...T.players].sort().join(),b=[...ids].so
 async function syncSleeper(){const src=S.real&&S.real.src;if(!src||src.type!=='sleeper')return false;let changed=false;
   const [rosters,users,lg]=await Promise.all([getJSON(`https://api.sleeper.app/v1/league/${src.league}/rosters`),getJSON(`https://api.sleeper.app/v1/league/${src.league}/users`),getJSON(`https://api.sleeper.app/v1/league/${src.league}`).catch(()=>null)]);
   if(lg&&lg.settings){const n=lg.settings.reserve_slots||0;if(S.league.slots.IR!==n){S.league.slots.IR=n;changed=true}
-    const ok=sleeperIrOk(lg.settings);if((S.league.irOk||[]).join()!==ok.join()){S.league.irOk=ok;changed=true}if(setTdl(S.league,sleeperTdl(lg.settings)))changed=true}
+    const ok=sleeperIrOk(lg.settings);if((S.league.irOk||[]).join()!==ok.join()){S.league.irOk=ok;changed=true}if(setTdl(S.league,sleeperTdl(lg.settings)))changed=true;if(setEnd(S.real,sleeperEnd(lg)))changed=true}
   let ids=await sleeperIds();
   /* re-check saved Sleeper-to-player links against Sleeper's real names; drop any that were matched loosely */
   if(ids&&Object.keys(ids).length)for(const [pid,id] of Object.entries(src.pmap)){const x=ids[pid],q=byId[id];if(x&&(!q||norm(q.n)!==norm(x[0])))delete src.pmap[pid]}
@@ -571,7 +571,7 @@ async function syncSleeper(){const src=S.real&&S.real.src;if(!src||src.type!=='s
 function syncEspnRosters(d){const src=S.real&&S.real.src;if(!d||!src||src.type!=='espn')return false;let changed=false;
   const ls=d.settings&&d.settings.rosterSettings&&d.settings.rosterSettings.lineupSlotCounts;if(ls){const n=+ls[21]||0;if(S.league.slots.IR!==n){S.league.slots.IR=n;changed=true}
     if((S.league.irOk||[]).join()!=='IR,PUP,O'){S.league.irOk=['IR','PUP','O'];changed=true}}
-  if(d.settings&&setTdl(S.league,espnTdl(d.settings)))changed=true;
+  if(d.settings&&setTdl(S.league,espnTdl(d.settings)))changed=true;if(setEnd(S.real,espnEnd(d)))changed=true;
   (d.teams||[]).forEach(t=>{const tid=src.rid[t.id],T=tid&&teamById(tid);if(!T)return;
     const EP={1:'QB',2:'RB',3:'WR',4:'TE',5:'K'};((t.roster&&t.roster.entries)||[]).forEach(e=>{const pl=e.playerPoolEntry&&e.playerPoolEntry.player;if(pl&&EP[pl.defaultPositionId]&&!findExact(pl.fullName,EP[pl.defaultPositionId])){addExtraPlayer(pl.fullName,EP[pl.defaultPositionId]);POOL_DIRTY=true}});if(POOL_DIRTY)setPool();
     const out=((t.roster&&t.roster.entries)||[]).map(e=>e.playerPoolEntry&&e.playerPoolEntry.player).filter(Boolean).map(pl=>{const q=pl.defaultPositionId===16?(byId['dst-'+String(pl.proTeamAbbreviation||'').toLowerCase()]||findExact(pl.fullName)):findExact(pl.fullName);return q&&q.id}).filter(Boolean);
@@ -604,7 +604,7 @@ async function syncSnapSleeper(Z){const src=Z.real.src,L=src.league;let ch=false
     getJSON(`https://api.sleeper.app/v1/league/${L}`).catch(()=>null),getJSON(`https://api.sleeper.app/v1/league/${L}/matchups/${WEEK}`).catch(()=>null)]);
   if(!Array.isArray(rosters))return false;
   if(lg&&lg.settings&&Z.league&&Z.league.slots){const n=lg.settings.reserve_slots||0;if(Z.league.slots.IR!==n){Z.league.slots.IR=n;ch=true}
-    const ok=sleeperIrOk(lg.settings);if((Z.league.irOk||[]).join()!==ok.join()){Z.league.irOk=ok;ch=true}if(setTdl(Z.league,sleeperTdl(lg.settings)))ch=true}
+    const ok=sleeperIrOk(lg.settings);if((Z.league.irOk||[]).join()!==ok.join()){Z.league.irOk=ok;ch=true}if(setTdl(Z.league,sleeperTdl(lg.settings)))ch=true;if(setEnd(Z.real,sleeperEnd(lg)))ch=true}
   const ids=await sleeperIds();
   for(const r of rosters){const tid=src.rid[r.roster_id],T=tid&&Z.teams.find(t=>t.id===tid);if(!T)continue;
     const out=[...new Set((r.players||[]).map(pid=>snapPid(Z,ids,pid)).filter(Boolean))];if(out.length&&rosterChanged(T,out))ch=true;
@@ -619,7 +619,7 @@ async function syncSnapEspn(Z){const src=Z.real.src;let ch=false;Z.real.rec=Z.re
   const creds=src.priv?(IMP.espnCreds||espnSaved()):null;if(src.priv&&!(creds&&creds.s2))return false;
   const d=await espnFetch(src.league,creds,WEEK);if(!d||!Array.isArray(d.teams))return false;
   const ls=d.settings&&d.settings.rosterSettings&&d.settings.rosterSettings.lineupSlotCounts;if(ls&&Z.league&&Z.league.slots){const n=+ls[21]||0;if(Z.league.slots.IR!==n){Z.league.slots.IR=n;ch=true}}
-  if(d.settings&&Z.league&&setTdl(Z.league,espnTdl(d.settings)))ch=true;
+  if(d.settings&&Z.league&&setTdl(Z.league,espnTdl(d.settings)))ch=true;if(setEnd(Z.real,espnEnd(d)))ch=true;
   const who=pl=>{if(!pl)return null;const q=pl.defaultPositionId===16?(byId['dst-'+String(pl.proTeamAbbreviation||'').toLowerCase()]||findExact(pl.fullName)):findExact(pl.fullName);return q?q.id:null},lu={};
   d.teams.forEach(t=>{const tid=src.rid[t.id],T=tid&&Z.teams.find(x=>x.id===tid);if(!T)return;const E=(t.roster&&t.roster.entries)||[];
     const out=[...new Set(E.map(e=>who(e.playerPoolEntry&&e.playerPoolEntry.player)).filter(Boolean))];if(out.length&&rosterChanged(T,out))ch=true;
@@ -1727,6 +1727,8 @@ function muStatus(A,Bm){if(!LIVE||LIVE.week!==WEEK||!LIVE.games)return '';
   if(Object.values(LIVE.games).some(g=>g.state!=='pre'))return `<span class="note"><span class="live-dot"></span>Updated ${new Date(LIVE.updated).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span>`;
   return ''}
 function renderMatchup(){const el=$('matchup');const oid=oppOf(S.me,WEEK);
+  /* the league is finished: no more matchups, the recap is what's next */
+  if(!oid&&tmoLeagueOver()){el.innerHTML=`<div class="card-h"><h2>Season complete</h2></div><p class="empty">${esc(S.league.name||'Your league')} is finished for the year. <a class="linkish" href="#recap">See your season recap</a></p>`;return}
   if(!oid){el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} matchup</h2></div><p class="empty">No opponent this week.</p>`;return}
   const me=myTeam(),O=teamById(oid),A=weekLine(me.players,WEEK,S.me),Bm=weekLine(O.players,WEEK,oid),pw=lineP(A,Bm,WEEK),f=pickVal(WEEK);
   const act=lu=>sum(lu.slots.filter(x=>x.p&&liveOf(x.p.id)),x=>liveOf(x.p.id).pts),anyLive=[...A.lu.slots,...Bm.lu.slots].some(x=>x.p&&liveOf(x.p.id)),aA=act(A.lu),aB=act(Bm.lu);
@@ -1758,6 +1760,9 @@ function dialSvg(x){const r=86,c=Math.PI*r,len=c*Math.max(0,Math.min(1,x));
   return `<svg viewBox="0 0 200 116" class="dial" aria-hidden="true"><path d="M14 104 A86 86 0 0 1 186 104" class="dial-bg"/><path d="M14 104 A86 86 0 0 1 186 104" class="dial-fg" style="stroke-dasharray:${len} ${c}"/></svg>`}
 function seedBars(o,P,n){const mx=Math.max(...o.seed,.01);return `<div class="seedwrap"><div class="seedbars" title="How often they finish in each spot">${o.seed.map((x,i)=>`<i class="${i<P?'in':''}" style="height:${Math.max(4,x/mx*100)}%"></i>`).join('')}</div><div class="seedax"><span>1st</span><span>${n}th</span></div></div>`}
 function renderSeason(){
+  /* the league is finished: odds for a season that's over would be wrong (the champion is already known) */
+  const over=tmoLeagueOver();['sim-race','tiebreak'].forEach(id=>$(id).hidden=over);document.querySelector('.grid-season').hidden=over;
+  if(over){$('season-kicker').textContent=S.league.name||'My League';$('sim-hero').innerHTML=`<div class="card"><div class="card-h"><h2>Season complete</h2></div><p class="empty">${esc(S.league.name||'Your league')} is finished for the year, so there is nothing left to simulate. <a class="linkish" href="#recap">See your season recap</a></p></div>`;return}
   const sim=simulate(),me=S.me;$('season-kicker').textContent=`${S.league.name||'My League'} · ${N_SIM.toLocaleString()} simulated seasons`;
   if(!sim){$('sim-hero').innerHTML='<div class="card"><p class="empty" style="margin:0">Add at least two teams in League Hub.</p></div>';$('sim-race').innerHTML=$('sim-need').innerHTML=$('road').innerHTML=$('tiebreak').innerHTML='';return}
   const rec=records(),o=sim[me],ids=S.teams.map(T=>T.id),n=ids.length,P=sim.P,ord=[...ids].sort((a,b)=>sim[b].playoff-sim[a].playoff||sim[b].wins-sim[a].wins),myRank=ord.indexOf(me)+1,gw=t=>rec[t].w+rec[t].t/2,std=[...ids].sort((a,b)=>gw(b)-gw(a)||rec[b].pf-rec[a].pf);
@@ -1860,6 +1865,7 @@ async function sleeperImport(i){
     /* same name: prefer the one on the same NFL team */
     const took=new Set();[true,false].forEach(sameTeam=>cands.forEach(([pid,sp])=>{const q=want.get(norm(sp.full_name));if(took.has(q.id)||(sameTeam&&sp.team!==q.t))return;pmap[pid]=q.id;took.add(q.id)}));rosters.forEach(r=>(r.players||[]).forEach(pid=>{const sp=SLEEPER_PLAYERS[pid];if(sp&&!pmap[pid]&&OFFK.includes(sp.position)){const q=findExact(sp.full_name,sp.position);if(q)pmap[pid]=q.id}}));
     real.src={type:'sleeper',league:lg.league_id,labels:rp.filter(x=>!['BN','IR','TAXI'].includes(x)),rid:Object.fromEntries(rosters.map((r,i)=>[r.roster_id,i])),pmap};
+    real.endAt=sleeperEnd(lg);
     applyImport(lg.name,teams,sc,slots,'Sleeper',real,(()=>{const z=lg.settings||{};return {irOk:sleeperIrOk(z),tdl:sleeperTdl(z),format:['redraft','keeper','dynasty'][z.type]||'redraft',waiver:z.waiver_type===2?'faab':'priority',budget:z.waiver_budget||100}})())}
   catch(e){impMsg(e.blocked?BLOCKED_MSG:`<p class="note" style="color:var(--bad)">Import failed (${esc(e.message)}). Try again.</p>`)}
 }
@@ -1871,6 +1877,16 @@ function espnTdl(st){const t=+(st&&st.tradeSettings&&st.tradeSettings.deadlineDa
 function tradesClosed(lg){lg=lg||(typeof S!=='undefined'&&S&&S.league);const d=lg&&lg.tdl;if(!d)return false;
   if(d.at)return Date.now()>+d.at;if(d.wk){const at=typeof tdlAt==='function'?tdlAt(lg):null;return at?Date.now()>at:WEEK>d.wk}return false}
 function setTdl(lg,v){if(!lg)return false;if(JSON.stringify(lg.tdl||null)===JSON.stringify(v||null))return false;lg.tdl=v||null;return true}
+/* When the league's own season ends: the Monday night of its last playoff week, kept as S.real.endAt (a real date, so it
+   stays right after the site moves on to the next season). Week 1's Monday is a week after Labor Day; the night's games
+   are over by about 1 am Eastern. js/offseason.js uses it to open the recap and, a week later, switch to offseason. */
+function lgWeekEnd(w,yr=SEASON){const d=new Date(Date.UTC(yr,8,1)),labor=1+(8-d.getUTCDay())%7;return Date.UTC(yr,8,labor+7+7*(w-1)+1,6)}
+function sleeperEnd(lg){const z=(lg&&lg.settings)||{},p=+z.playoff_week_start||0;let w=18;
+  if(p){const r=Math.max(1,Math.ceil(Math.log2(Math.max(2,+z.playoff_teams||2)))),rt=+z.playoff_round_type||0;w=p-1+(rt===2?2*r:rt===1?r+1:r)}
+  if(lg&&lg.status==='complete'&&+z.last_scored_leg)w=Math.min(w,+z.last_scored_leg);
+  return lgWeekEnd(Math.min(18,w))}
+function espnEnd(d){const w=+(d&&d.status&&d.status.finalScoringPeriod)||0;return w>=1&&w<=18?lgWeekEnd(w):null}
+function setEnd(real,at){if(!real||!at||real.endAt===at)return false;real.endAt=at;return true}
 /* which injury designations a Sleeper league allows in IR */
 function sleeperIrOk(z){z=z||{};return ['IR','PUP'].concat(z.reserve_allow_out?['O']:[],z.reserve_allow_doubtful?['D']:[],z.reserve_allow_sus?['SUS']:[])}
 const ESPN_KEY='tm-espn-login';
@@ -1921,6 +1937,7 @@ async function espnImport(id,creds){
     (d.teams||[]).forEach((t,i)=>{const L=((t.roster&&t.roster.entries)||[]).filter(e=>ESPN_SLOT[e.lineupSlotId]).map(e=>{const pl=e.playerPoolEntry&&e.playerPoolEntry.player,q=pl&&findExact(pl.fullName);return {label:ESPN_SLOT[e.lineupSlotId],el:SLOT_EL['e'+e.lineupSlotId],id:q?q.id:null}});
       L.sort((a,b)=>SLOT_ORDER.indexOf(a.label)-SLOT_ORDER.indexOf(b.label));if(L.length)real.lineups[i]=L});
     real.src={type:'espn',league:String(id),priv:!!creds,rid:Object.fromEntries((d.teams||[]).map((t,i)=>[t.id,i]))};if(creds)IMP.espnCreds=creds;
+    real.endAt=espnEnd(d);
     applyImport((st.name)||'ESPN League',teams,sc,slots,'ESPN',real,(()=>{const a=st.acquisitionSettings||{},dr=st.draftSettings||{};return {irOk:['IR','PUP','O'],tdl:espnTdl(st),format:dr.keeperCount>0?'keeper':'redraft',waiver:a.isUsingAcquisitionBudget?'faab':'priority',budget:a.acquisitionBudget||100}})());readEspnWeek(d)}
   catch(e){impMsg(`<p class="note" style="color:var(--bad)">Couldn't read that ESPN league (${esc(e.message)}).</p>`)}
 }
@@ -1933,7 +1950,7 @@ function applyImport(name,teams,sc,slots,src,real,extra){window.TMT&&setTimeout(
   if(real){const tid=i=>S.teams[i]&&S.teams[i].id,mapW=o=>{const r={};for(const w in o)r[w]=o[w].map(([a,b])=>[tid(a),b==null?null:tid(b)]);return r},mapT=o=>{const r={};for(const k in o)r[tid(+k)]=o[k];return r};
     const scores={};for(const w in real.scores)scores[w]=mapT(real.scores[w]);
     const src=real.src?{...real.src,rid:Object.fromEntries(Object.entries(real.src.rid).map(([rid,i])=>[rid,tid(i)]))}:null;
-    PLAT=null;S.real={at:Date.now(),regWeeks:real.regWeeks,playoffTeams:real.playoffTeams,played:real.played,rec:mapT(real.rec),sched:mapW(real.sched),scores,src,lineupWeek:real.lineupWeek||null,lineups:real.lineups?mapT(real.lineups):null}}else S.real=null;SCHED=null;LIVE_LU=null;
+    PLAT=null;S.real={at:Date.now(),endAt:real.endAt||null,regWeeks:real.regWeeks,playoffTeams:real.playoffTeams,played:real.played,rec:mapT(real.rec),sched:mapW(real.sched),scores,src,lineupWeek:real.lineupWeek||null,lineups:real.lineups?mapT(real.lineups):null}}else S.real=null;SCHED=null;LIVE_LU=null;
   if(S.real&&S.real.src)setTimeout(syncNow,0);
   let mi=teams.findIndex(t=>t.mine);
   if(mi<0&&prev&&prev.meRef!=null&&S.real&&S.real.src){const t=S.real.src.rid[prev.meRef];const k=S.teams.findIndex(x=>x.id===t);if(k>=0)mi=k}
@@ -2104,7 +2121,8 @@ const TABS=['team','news','trade','rankings','hub','season','league','draft','he
 const NEED_LG=['team','trade','season'];
 function howLink(k){return `<a class="how how-wrap" href="#help-${k}">How this works</a>`}
 const TAB_ALIAS={players:['rankings','rank'],waivers:['rankings','waiv'],values:['rankings','vals']};
-function go(t){let helpSec=null;if(t&&t.startsWith('draft/')){const c=t.slice(6).replace(/[^A-Za-z0-9]/g,'').slice(0,12);if(c){if(USER&&typeof MD!=='undefined')MD.join=c;else{try{sessionStorage.setItem('md-join',c)}catch(e){}}}t='drafttools'}if(t&&t.startsWith('help-')){helpSec=t.slice(5);t='help'}if(t&&t.startsWith('account-')){ACC_TAB=t.slice(8);t='account'}else if(t==='account')ACC_TAB='profile';if(t!==tab||t==='account'){ACC_EDIT=null;ACC_MSG=null}if(t==='trade-ideas'||t==='trade-builder'){setTrView(t==='trade-ideas'?'ideas':'build');t='trade'}if(TAB_ALIAS[t]){plView=TAB_ALIAS[t][1];t=TAB_ALIAS[t][0]}if(t==='draft'&&!DRAFT_ON){t='team';history.replaceState(null,'','#team')}if(t==='helper'){if(USER)openAI();t=TABS.includes(tab)?tab:'team';history.replaceState(null,'','#'+t)}if(USER){if(typeof tmGate==='function')t=tmGate(t)}else if(t!=='signin'&&!tmoPublic(t))t=typeof tmGate==='function'?tmGate(t):'signin';tab=TABS.includes(t)?t:'team';if(S&&S.noLeague&&NEED_LG.includes(tab))tab='welcome';document.body.dataset.tab=tab;if(tab!=='welcome'&&S&&!S.onboarded){S.onboarded=true;save()}document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+function go(t){let helpSec=null;if(t&&t.startsWith('draft/')){const c=t.slice(6).replace(/[^A-Za-z0-9]/g,'').slice(0,12);if(c){if(USER&&typeof MD!=='undefined')MD.join=c;else{try{sessionStorage.setItem('md-join',c)}catch(e){}}}t='drafttools'}if(t&&t.startsWith('help-')){helpSec=t.slice(5);t='help'}if(t&&t.startsWith('account-')){ACC_TAB=t.slice(8);t='account'}else if(t==='account')ACC_TAB='profile';if(t!==tab||t==='account'){ACC_EDIT=null;ACC_MSG=null}if(t==='trade-ideas'||t==='trade-builder'){setTrView(t==='trade-ideas'?'ideas':'build');t='trade'}if(TAB_ALIAS[t]){plView=TAB_ALIAS[t][1];t=TAB_ALIAS[t][0]}if((!t||t==='team')&&USER&&tmoMode()==='off'&&tmoLeagueOver()){t='home';history.replaceState(null,'','#home')}   /* old links to My Team once the season is over */
+  if(t==='draft'&&!DRAFT_ON){t='team';history.replaceState(null,'','#team')}if(t==='helper'){if(USER)openAI();t=TABS.includes(tab)?tab:'team';history.replaceState(null,'','#'+t)}if(USER){if(typeof tmGate==='function')t=tmGate(t)}else if(t!=='signin'&&!tmoPublic(t))t=typeof tmGate==='function'?tmGate(t):'signin';tab=TABS.includes(t)?t:'team';if(S&&S.noLeague&&NEED_LG.includes(tab))tab='welcome';document.body.dataset.tab=tab;if(tab!=='welcome'&&S&&!S.onboarded){S.onboarded=true;save()}document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   TABS.forEach(x=>$('v-'+x).hidden=x!==tab);render();window.scrollTo(0,0);if(tab==='help')openHelp(helpSec);window.TMT&&TMT.page(tab)}
 function render(){tmoApplyMode();({home:renderOffHome,tmrank:renderTmRank,recap:renderProTab,drafttools:renderProTab,leaguefit:renderProTab,team:renderTeam,news:()=>tmoMode()==='off'?renderOffNews():tmnRender(),rankings:renderPlayers,draft:renderDraft,help:()=>{},trade:renderTrade,hub:renderHub,season:renderSeason,welcome:renderWelcome,league:fillLeagueForm,upgrade:()=>typeof tmRenderUpgrade==='function'&&tmRenderUpgrade(),signin:renderSignin,account:renderAccount})[tab]();renderAlerts();if(openId&&!$('scrim').hidden)openCard(openId);queueBalance()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.hash||b.dataset.tab}));
@@ -2285,7 +2303,7 @@ async function loadProfile(){if(!USER)return;const {data,error}=await SB.from('p
 
 /* ---- One season per sign-in: the session ends Feb 15 after the season (at least 60 days out). Saved leagues are never touched. */
 function seasonEnd(from){const d=new Date(from||Date.now());let y=d.getFullYear(),e=new Date(y,1,15);while(e-d<60*864e5)e=new Date(++y,1,15);return e.getTime()}
-function startSessionClock(fresh){lsDel('tm-auth-exp');lsDel('tm-keep');const v=lsGet(UNTIL_KEY);if(fresh||!v)lsSet(UNTIL_KEY,String(seasonEnd()))}
+function startSessionClock(fresh){lsDel('tm-auth-exp');lsDel('tm-keep');if(fresh)lsDel('tm-recap-auto');/* a new sign-in: the Recap tab may play by itself once more (js/recap-tab.js) */const v=lsGet(UNTIL_KEY);if(fresh||!v)lsSet(UNTIL_KEY,String(seasonEnd()))}
 async function checkExpiry(){const v=lsGet(UNTIL_KEY);if(!USER||!v||Date.now()<+v)return false;
   await SB.auth.signOut({scope:'local'});lsDel(UNTIL_KEY);leaveApp();authNote('New season, fresh sign-in. Your leagues are still saved.');return true}
 

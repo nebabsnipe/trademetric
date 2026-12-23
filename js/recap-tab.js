@@ -4,6 +4,7 @@
    Either side sit the neighbouring cards as small live previews, each still on its finished frame. The row always
    follows the card that is playing: when the clip moves on, the whole row slides one step. It can also be moved by
    hand (arrows, sideways scroll, drag or swipe, arrow keys), which pauses the clip on the card that lands in the middle.
+   The clip plays by itself once per sign-in. After that it rests on a finished card, and Watch again is the way to replay.
    Under the frame is one see-through button that opens the full slideshow. Until the recap has been watched once the
    frame plays a sample league and the side previews are blurred and locked. Opening the recap unlocks them; the reveal
    plays once the user comes back out of it.
@@ -13,7 +14,6 @@
   // The recap's cards, in order (same names as the slideshow's own card list).
   var CARDS = [['leagueTrades', 'League trades'], ['myTrades', 'Your trades'], ['best', 'Best trade'], ['worst', 'Worst trade'], ['defining', 'Defining trade'], ['fleece', 'Biggest fleece'],
     ['waivers', 'Waiver wire'], ['timelapse', 'Season timelapse'], ['bestWeeks', 'Best weeks'], ['beatdown', 'Biggest beatdown'], ['clutch', 'Clutch'], ['share', 'Your recap card']];
-  var LOCK = '<svg class="rc-lock" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var REPLAY = '<svg class="rc-again-i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
   var SAVE_I = '<span class="rc-savev-i"><svg class="rc-savev-dl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 15.5V18a1.5 1.5 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 18v-2.500"/></svg><svg class="rc-savev-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.200 4.200L18.500 8"/></svg><i class="rc-savev-ring"></i></span>';
   var VIDEO_I = '<span class="rc-savev-i"><svg class="rc-savev-dl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3"/></svg><svg class="rc-savev-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 12.500l4.200 4.200L18.500 8"/></svg><i class="rc-savev-ring"></i></span>';
@@ -25,7 +25,6 @@
   var SEEN_LS = 'tm-recap-seen';   // this browser's copy of "watched", so the screen does not flash the locked look on load
 
   function season() { var n = new Date(); return n.getMonth() >= 7 ? n.getFullYear() : n.getFullYear() - 1; }
-  function two(n) { return (n < 10 ? '0' : '') + n; }
   function q(sel) { return T.el.querySelector(sel); }
   function qa(sel) { return Array.prototype.slice.call(T.el.querySelectorAll(sel)); }
   function phone() { return window.innerWidth < 700; }
@@ -82,10 +81,15 @@
   function ownLeague() { var l = myLeague(); return T.unlocked && l && T.noReal !== l ? l : ''; }
   function pageFor(l) { var sc = l && srcOf(l); return l ? '&league=' + encodeURIComponent(l) + '&year=' + season() + (sc ? '&src=' + sc : '') : '&sample=1'; }
   function setClip() {
-    var f = q('.rc-clip'), l = ownLeague(), u = '/recap?tab=1' + pageFor(l); if (!f) return;
-    if (T.clip !== u) { T.clip = u; T.mine = false; T.data = null; T.dataKey = null; T.cur = 0; T.paused = false; f.removeAttribute('data-on'); f.src = u; badge(); dropMinis(); place(); }
+    var f = q('.rc-clip'), l = ownLeague(), p = pageFor(l), u = '/recap?tab=1' + (spent() ? '&still=1' : '') + p; if (!f) return;
+    if (T.clip !== p) { T.clip = p; T.mine = false; T.data = null; T.dataKey = null; T.cur = 0; T.paused = T.atRest = spent(); f.removeAttribute('data-on'); f.src = u; badge(); dropMinis(); place(); }
     sync();
   }
+  /* The clip plays by itself once per sign-in. The note says whose turn is used up; signing in clears it (js/app.js). */
+  var AUTO_LS = 'tm-recap-auto';
+  function spent() { if (T.playing) return false; try { return localStorage.getItem(AUTO_LS) === uid(); } catch (e) { return !!T.played; } }
+  function spend() { T.played = T.playing = true; try { localStorage.setItem(AUTO_LS, uid()); } catch (e) {} }
+  function rest() { if (!T.el) return; if (T.playing) { T.atRest = true; T.playing = false; post({ rc: 'stop' }); T.paused = true; } tapLabel(); }   // the one play is over, or was left: stay still from here on
   function post(msg) { var f = T.el && q('.rc-clip'); try { if (f && f.contentWindow) f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
   /* the clip only runs while it can be seen: not when the browser tab is hidden, the frame is off screen, another site
      tab is showing or the slideshow is open on top */
@@ -96,10 +100,9 @@
 
   /* ---------- side cards ---------- */
   function sideHtml() {
-    var n = T.cards.length;
     return T.cards.map(function (c, i) {
       return '<div class="rc-side" role="button" data-rc-i="' + i + '"><span class="rc-prev"></span>' +
-        '<span class="rc-cap"><span class="rc-cap-n">' + two(i + 1) + ' / ' + two(n) + LOCK + '</span><span class="rc-cap-t">' + c[1] + '</span></span></div>';
+        '</div>';
     }).join('');
   }
   /* the side cards follow the cards the playing recap really has (a recap can leave some out) */
@@ -161,7 +164,7 @@
     var clip = q('.rc-clip'); clip.addEventListener('load', function () { setTimeout(function () { clip.setAttribute('data-on', ''); }, 150); });
     if (T.io) T.io.disconnect();
     T.inView = true; T.io = null;
-    if ('IntersectionObserver' in window) { T.io = new IntersectionObserver(function (en) { T.inView = en[en.length - 1].isIntersecting; sync(); }, { threshold: .01 }); T.io.observe(q('.rc-frame')); }
+    if ('IntersectionObserver' in window) { T.io = new IntersectionObserver(function (en) { T.inView = en[en.length - 1].isIntersecting; if (!live()) rest(); sync(); }, { threshold: .01 }); T.io.observe(q('.rc-frame')); }
     bindRow(q('.rc-row'));
     paint();
     setClip();
@@ -187,7 +190,7 @@
     root.style.setProperty('--rc-fs', (fw / 390).toFixed(4));   // the recap is drawn 390 wide and shrunk to the frame
     var x1 = fw / 2 + gap + fw * .39, x2 = x1 + fw * .39 + 16 + fw * .31, x3 = x2 + fw * .5;
     /* place, size, fade and blur at 0, 1, 2 and 3+ cards from the middle */
-    var P = [[0, 1, 0, 0], [x1, .78, .75, 0], [x2, .62, ph ? 0 : .4, 1], [x3, .5, 0, 1]];
+    var P = [[0, 1, 0, 0], [x1, .78, .34, 0], [x2, .62, ph ? 0 : .14, 1], [x3, .5, 0, 1]];
     T.step = x1; shift = shift || 0;
     qa('.rc-side').forEach(function (b, i) {
       var d = dist(i) + shift, a = Math.min(3, Math.abs(d)), lo = Math.floor(a), hi = Math.min(3, lo + 1), t = a - lo, A = P[lo], B = P[hi];
@@ -213,7 +216,7 @@
     post({ rc: 'go', i: T.cur, pause: true });
     place(0, reduce()); tapLabel();
   }
-  function tapLabel() { var b = q('.rc-tap'); if (b) b.setAttribute('aria-label', !T.unlocked ? 'Watch your recap' : T.paused ? 'Play the preview' : 'Pause the preview'); }
+  function tapLabel() { var b = q('.rc-tap'); if (b) b.setAttribute('aria-label', !T.unlocked ? 'Watch your recap' : !T.playing ? 'Open this card' : T.paused ? 'Play the preview' : 'Pause the preview'); }
 
   /* sideways scroll, drag and swipe on the row */
   function bindRow(row) {
@@ -260,14 +263,14 @@
   /* a tap on the clip goes to whatever sits under it inside the clip: its arrows, its pause button, or the card itself (which pauses) */
   function tapClip(e) {
     if (!T.unlocked) { play(); return; }   // still locked: clicking into the video opens the recap
-    if (T.swap) { T.swap = false; if (ownLeague()) { setClip(); return; } }   // first play after the unlock: their own league
     var f = q('.rc-clip');
     if (e.detail !== 0) {
       try {
         var r = f.getBoundingClientRect(), k = r.width / 390, el = f.contentDocument.elementFromPoint((e.clientX - r.left) / k, (e.clientY - r.top) / k), b = el && el.closest('[data-act]');
-        if (b) { b.click(); return; }
+        if (b && (T.playing || b.dataset.act !== 'togglePause')) { b.click(); return; }
       } catch (x) {}
     }
+    if (!T.playing) { openAt(T.cur + 1, true); return; }   // at rest: opens this card, the same as a side card does
     post({ rc: 'toggle' });
   }
 
@@ -333,7 +336,7 @@
   function saveCancel() { if (!T.save || !T.save.ctl) return; T.save.ctl.cancelled = true; T.save = null; saveSet('idle'); sync(); }
 
   /* open the slideshow on top of the site (the layer is drawn by js/offseason.js) */
-  function openAt(card) { if (isOpen() || typeof tmoRecapOpen !== 'function') return; tmoRecapOpen(card || 1); sync(); }
+  function openAt(card, still) { if (isOpen() || typeof tmoRecapOpen !== 'function') return; rest(); tmoRecapOpen(card || 1, still); sync(); }
   /* opening the recap is what unlocks the side cards: noted the moment it opens (so it does not depend on the recap
      loading), and the reveal plays when the user comes back out of it */
   function play() {
@@ -349,12 +352,14 @@
     document.body.classList.add('rc-on');
     var u = unlockedNow();
     if (isOpen() && u && !T.unlocked && el.querySelector('.rc-tab')) return;   // just watched: the unlock plays when the slideshow closes
-    if (!el.querySelector('.rc-tab')) { T.unlocked = u; build(); return; }
+    if (!el.querySelector('.rc-tab')) { T.unlocked = u; T.user = uid(); T.playing = false; build(); return; }
+    if (T.user !== uid()) { T.user = uid(); T.playing = false; T.clip = null; }   // someone else signed in: their own turn
+    if (T.atRest && !spent()) T.clip = null;   // signed out and back in: it may play once more
     if (u !== T.unlocked) { T.unlocked = u; paint(); } else place(0, true);
     setClip();
   };
   /* called when the Recap tab shows something else (signed out) */
-  window.rcTabOff = function () { document.body.classList.remove('rc-on'); T.el = null; };
+  window.rcTabOff = function () { document.body.classList.remove('rc-on'); T.el = null; T.playing = false; T.user = ''; };
 
   /* messages from the recap pages this screen loads (js/recap.js): the clip says what it is playing, which card it is
      on and whether it is paused, and the slideshow says when the last card was reached */
@@ -374,9 +379,13 @@
       else if (ownLeague()) { T.noReal = myLeague(); setClip(); }   // their own recap would not load: the sample plays instead
     } else if (d.rc === 'card') {
       if (!mine || T.drag && T.drag.moved) return;
-      T.paused = !!d.paused; tapLabel();
+      T.paused = !!d.paused;
+      if (!d.paused && live() && !isOpen() && !T.playing) spend();
+      tapLabel();
       if (!d.paused && live() && T.inView && !isOpen()) T.watching = true;   // the video has played on screen: watched "at all"
       if (d.i !== T.cur && d.i >= 0 && d.i < T.cards.length) { T.cur = d.i; place(0, reduce()); }
+    } else if (d.rc === 'ended') {
+      if (mine) { T.playing = false; T.atRest = true; tapLabel(); }
     } else if (d.rc === 'paused') {
       if (mine) { T.paused = !!d.on; tapLabel(); }
     } else if (d.rc === 'watched' && d.league) {
@@ -392,14 +401,13 @@
     T.fresh = false; T.noReal = '';
     if (T.unlocked || !T.el || !T.el.isConnected) return;
     markSeen(seenKey());
-    if (!T.paused) { post({ rc: 'toggle' }); T.paused = true; }   // the video pauses where it is
-    T.swap = true;   // their own league takes over the frame the next time they press play
+    rest();   // the video stops where it is
     var root = q('.rc-tab'), sides = qa('.rc-side:not([data-off])'), stepMs = reduce() ? 0 : 140;
     sides.forEach(function (b) { b.style.setProperty('--d', (Math.abs(+b.dataset.d) - 1) * stepMs + 'ms'); });
     var span = reduce() ? 0 : (Math.max.apply(null, sides.map(function (b) { return Math.abs(+b.dataset.d); }).concat(1)) - 1) * stepMs + 800;
     if (span) root.classList.add('rc-revealing');
     T.unlocked = true; paint();
-    setTimeout(function () { root.classList.remove('rc-revealing'); qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); }); }, span);
+    setTimeout(function () { root.classList.remove('rc-revealing'); qa('.rc-side').forEach(function (b) { b.style.removeProperty('--d'); }); if (live()) setClip(); }, span);   // then their own league takes over the frame, at rest
   }
 
   /* clicking out of the video at any point, once it has played, unlocks the side cards and pauses it */
@@ -424,7 +432,7 @@
   });
   /* a side card: opens the slideshow at that card, or gives a small shake while it is still locked */
   function pick(c) {
-    if (T.unlocked) { if (T.justOpened && Date.now() - T.justOpened < 700) return; openAt(+c.dataset.rcI + 1); return; }
+    if (T.unlocked) { if (T.justOpened && Date.now() - T.justOpened < 700) return; openAt(+c.dataset.rcI + 1, true); return; }
     if (reduce()) return;
     c.classList.remove('rc-shake'); void c.offsetWidth; c.classList.add('rc-shake');
     setTimeout(function () { c.classList.remove('rc-shake'); }, 400);
@@ -435,7 +443,7 @@
     /* left and right move the row while it has the focus */
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && inRow) { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); return; }
     /* Space pauses and plays the clip, unless a button has the focus */
-    if (e.key === ' ' && (free || a === row)) { e.preventDefault(); post({ rc: 'toggle' }); return; }
+    if (e.key === ' ' && (free || a === row)) { e.preventDefault(); if (T.playing) post({ rc: 'toggle' }); return; }
     if ((e.key === 'Enter' || e.key === ' ') && a && a.classList && a.classList.contains('rc-side') && T.el.contains(a)) { e.preventDefault(); pick(a); return; }
     /* Enter anywhere on the screen starts the recap, unless another control has the focus */
     if (e.key === 'Enter' && free) { e.preventDefault(); play(); }

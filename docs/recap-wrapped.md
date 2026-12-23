@@ -233,6 +233,12 @@ The card list is now the 12-card build prompt (league trades, your trades + podi
   - **Reduce motion:** the row jumps instead of sliding, hovering does not play a preview, the icon does not turn, and the clip stays still on card 1.
   - **Hooks added to `js/recap.js`** (the cards themselves were not touched): the `tab` and `mini` modes, messages to the site saying which card is showing and whether it is paused, and orders from the site (go to a card, pause or play, hold while off screen, play a side preview once).
   - **Checked** in a browser at 1280x900 and 390x844, dark and light, locked and unlocked, and with reduce motion: no page scroll at either size and no new console errors.
+- **Plays once, quieter side cards (owner's request, 2026-12-23):** this replaces the looping and caption notes above.
+  - The frame plays by itself once per sign-in, stops on the last card and stays still. Coming back to the tab or reloading does not restart it; signing in again allows one more play (`tm-recap-auto` in the browser). After that only **Watch again** plays the recap.
+  - Tapping the frame or a side card afterwards opens that card finished and paused.
+  - Side cards are fainter (34% beside the frame, 14% further out) and have no label strip or lock.
+  - Finished leagues on one platform used to stop at Week 14 with no final place, because playoff byes never counted as finished. Fixed in `api/_recap.js`; final places were compared with the league's own for 18 teams in 6 leagues.
+  - "The trade that defined your season" fits two-digit places side by side, and "Daylight robbery" only shows when one side got at least 65% of the value.
 - **Phase 3 (not started):** the Save video button in the frame stays hidden. Note: a browser-made "Save video" already exists on the slideshow's last card (`js/recap-video.js`).
 
 - **Planned (owner, 2026-11-25):** the landing screen's layout is approved. Its theme and colours will be changed later to feel more like football. Not started; wait for the owner's direction before restyling.
