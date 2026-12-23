@@ -81,7 +81,7 @@ globalThis.fetch = async (u, o) => {
 };
 const { recapAll } = await import('../api/news.js');
 /* ok: true marks a story the server found itself; without it nothing is summarised (scripts/test-news-seal.mjs) */
-const r = await recapAll([{ u: 'https://x.test/1', n: 'D.K. Metcalf', title: 'a', ok: true }, { u: 'https://x.test/2', n: 'Justin Reid', title: 'b', ok: true }, { u: 'https://x.test/3', n: 'Tyler Shough', title: 'c', ok: true }]);
+const r = await recapAll({ headers: {} }, [{ u: 'https://x.test/1', n: 'D.K. Metcalf', title: 'a', ok: true }, { u: 'https://x.test/2', n: 'Justin Reid', title: 'b', ok: true }, { u: 'https://x.test/3', n: 'Tyler Shough', title: 'c', ok: true }]);
 const k = [r['https://x.test/1'], r['https://x.test/2'], r['https://x.test/3']].map(x => x && x.k);
 const aiOk = k[0] === 'disc' && k[1] === 'move' && k[2] === undefined && r['https://x.test/3'].fluff === 1 && !r['https://x.test/1'].fluff; if (!aiOk) bad++;
 console.log(`\n${aiOk ? 'ok  ' : 'FAIL'}  recap step returns the AI's kind (discipline -> Discipline, move -> Roster move, an unknown kind is ignored, the fluff flag comes through): ${JSON.stringify(k)}`);

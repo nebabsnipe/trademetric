@@ -336,7 +336,7 @@ const cleanLine = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0,
    saved before that is used. v9: every number and prediction has to be in the source (backed, api/_ai.js) */
 const rk = x => (x.pay ? 'v9p|' : 'v9|') + x.u + '|' + normName(x.n);   /* one per story and player, so the first person to ask can't decide who it is about */
 /* old recaps that said "headline only / no details" instead of describing the story: written again */
-const RC_EMPTY = /\b(headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
+const RC_EMPTY = /\b((does not|doesn't) (directly )?(provide|contain|concern|include)|no (specific|new) (news|updates?|details?|information)|(is|was|are) mentioned in|the (story|article) (mentions|primarily|is about)|headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
 const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
 const RC_KIND = { move: 'move', discipline: 'disc', disc: 'disc', game: 'game', team: 'team', news: 'news', trade: 'trade', injury: 'inj', inj: 'inj', role: 'role' };
 async function recapAll(req, items) {
@@ -356,7 +356,7 @@ async function recapAll(req, items) {
       const arr = await recapBatch(req, ch); if (!arr) return;
       arr.forEach(a => { const x = a && ch[a.i]; if (!x || !a.title) return;
         const src = [x.title, x.desc, x.ctx, x.n, x.from, x.to].join(' '); const unsure = l => !backed(l, src) || (x.f !== 'trade' && /\b(trade[ds]?|trading|acquire[ds]?|acquiring|dealt to)\b/i.test(l));   // a trade is only mentioned when our own data confirmed it
-        if (unsure(a.title)) return;   // the plain headline is better than a title that says more than the story
+        if (unsure(a.title) || RC_EMPTY.test(a.title)) return;   // the plain headline is better than a title that says more than the story
         const v = { t: cleanLine(a.title, 110), pts: (Array.isArray(a.points) ? a.points : []).map(p => cleanLine(p, 140)).filter(p => p && !RC_EMPTY.test(p) && !unsure(p)).slice(0, 3) };
         const k = RC_KIND[String(a.kind || '').toLowerCase().trim()]; if (k) v.k = k; if (a.fluff === true) v.fluff = 1;
         RECAPS.set(rk(x), { at: Date.now(), v }); out[at(x)] = v; made[rk(x)] = v; });
