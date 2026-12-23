@@ -30,14 +30,14 @@ function poSleeper(B, rid, settings, ms) { if (!Array.isArray(B)) return null; c
   const st = settings || {}, rounds = poRounds(+st.playoff_week_start || poLast() + 1, Math.max(...B.map(m => +m.r || 1)), +st.playoff_round_type || 0), tree = {};
   const won = {}; B.forEach(m => { won[m.m] = m.w; });
   /* a side that comes from an earlier game points back at it, unless the league re-seeded and put someone else there */
-  const side = (t, from) => from && from.w != null && (!rid[t] || won[from.w] === t) ? { w: String(from.w) } : rid[t] || null;
+  const side = (t, from) => { if (t && typeof t === 'object') { from = t; t = null; } return from && from.w != null && (!rid[t] || won[from.w] === t) ? { w: String(from.w) } : rid[t] || null; };
   B.forEach(m => { tree[String(m.m)] = { a: side(m.t1, m.t1_from), b: side(m.t2, m.t2_from), w: rid[m.w] || null, wks: rounds[m.r] || [] }; });
   const g = {}; (ms || []).forEach(m => { if (m.matchup_id != null && rid[m.roster_id]) (g[m.matchup_id] = g[m.matchup_id] || []).push(rid[m.roster_id]); });
   /* everyone who made it: every team in a game that isn't for third place or lower */
   const field = B.filter(m => !(m.p > 1) && !(m.t1_from && m.t1_from.l != null) && !(m.t2_from && m.t2_from.l != null)).flatMap(m => [rid[m.t1], rid[m.t2]]).filter(Boolean);
   const po = poBuild(tree, String(F.m), [], null, field), is = (x, t) => { const c = poCan(po.tree, x); return c.length === 1 && c[0] === t; },
     isT = (a, b) => Object.values(po.tree).some(x => x.wks.includes(WEEK) && (is(x.a, a) && is(x.b, b) || is(x.a, b) && is(x.b, a)));
-  po.now = Object.values(g).filter(x => x.length === 2).map(([a, b]) => [a, b, isT(a, b) ? 'title' : 'other']); return po.in.length ? po : null; }
+  po.now = Object.values(g).filter(x => x.length === 2).map(([a, b]) => [a, b, isT(a, b) ? 'title' : 'other']); return po.in.length && (po.champ || po.alive.length) ? po : null; }
 
 /* ESPN: playoff games sit in the schedule with playoffTierType WINNERS_BRACKET. Later rounds appear once they are set, so
    the games still to come are drawn here: highest seed left against the lowest. */
@@ -60,13 +60,18 @@ function poEspn(d, rid) { const st = (d.settings && d.settings.scheduleSettings)
   return po.in.length ? po : null; }
 function poSet(R, po) { if (!R) return false; const was = JSON.stringify(R.po || null); if (po) R.po = po; return JSON.stringify(R.po || null) !== was; }
 
-/* where a team stands: champ, alive, bye (alive, no game this week), out (knocked out), missed, or null when we can't tell */
+/* our week can move on before the league has closed last week's games. Until it does, nobody knows who is through */
+const poWaiting = po => Object.values(po.tree).some(g => !g.w && g.wks.length && Math.max(...g.wks) < WEEK);
+/* where a team stands: champ, alive, bye (alive, no game this week), wait (last week's result isn't in), out (knocked
+   out), missed, or null when we can't tell */
 function poWhere(t) { const po = poNow(); if (!po) return null; if (po.champ) return po.champ === t ? 'champ' : po.in.includes(t) ? 'out' : 'missed';
-  if (!po.in.includes(t)) return 'missed'; if (!po.alive.includes(t)) return 'out'; return po.now.some(g => g.includes(t)) ? 'alive' : 'bye'; }
-const PO_TXT = { champ: 'Champion', alive: 'Still in', bye: 'Bye this week', out: 'Knocked out', missed: 'Missed the playoffs' };
+  if (!po.in.includes(t)) return 'missed'; if (!po.alive.includes(t)) return 'out'; if (po.now.some(g => g.includes(t))) return 'alive'; return poWaiting(po) ? 'wait' : 'bye'; }
+const PO_TXT = { champ: 'Champion', alive: 'Still in', bye: 'Bye this week', wait: 'Waiting for a result', out: 'Knocked out', missed: 'Missed the playoffs' };
 /* this week's games for the schedule, so the matchup card, the game plan and News all work in the playoffs. A round that
    lasts two weeks is left out: a one-week score can't say who is winning it. */
 const poGames = () => { const po = poNow(); return po && !po.long ? po.now.map(g => [g[0], g[1]]) : []; };
+/* your season is finished: the league has a champion, or you're out with no game this week */
+function poDone() { const po = poNow(); return !!po && (!!po.champ || (['out', 'missed'].includes(poWhere(S.me)) && !po.now.some(g => g.includes(S.me)))); }
 /* one line for a week without an opponent on My Team */
 function poNoGame(name) { const po = poNow(), w = po && poWhere(S.me), nm = t => esc((teamById(t) || {}).name || 'The winner');
   if (!poWeek()) return `<p class="empty">You don't have an opponent this week.</p>`;
@@ -74,6 +79,7 @@ function poNoGame(name) { const po = poNow(), w = po && poWhere(S.me), nm = t =>
   if (w === 'champ') return `<p class="empty"><b>You won the title.</b> The season is over.</p>`;
   if (po.champ) return `<p class="empty">The season is over. ${nm(po.champ)} won the title.</p>`;
   if (po.long && (w === 'alive')) { const g = po.now.find(x => x.includes(S.me)), o = g && (g[0] === S.me ? g[1] : g[0]); return `<p class="empty">You're playing ${o ? nm(o) : 'a playoff game'} in a round that lasts two weeks. Your league's app has the combined score.</p>`; }
+  if (w === 'wait') return `<p class="empty">We're waiting for your league to close last week's game. Your next opponent shows up here after that.</p>`;
   if (w === 'bye') return `<p class="empty"><b>You have a bye this week.</b> You're through to the next round.</p>`;
   if (w === 'out') return `<p class="empty">You were knocked out of the playoffs, and you don't have a game this week.</p>`;
   return `<p class="empty">You missed the playoffs, and you don't have a game this week.</p>`; }
@@ -87,11 +93,13 @@ function sureIn(t, extra = 0) { const po = poNow(); if (po) return po.in.include
   return th.length + held < c.spots; }
 function sureOut(t, extra = null) { const po = poNow(); if (po) return !po.in.includes(t); const c = sureCtx(); if (!c) return false; const max = c.cur(t) + (extra == null ? c.left(t) : extra), ahead = c.ids.filter(x => x !== t && c.cur(x) > max);
   return ahead.length >= c.spots && (!(c.divs > 1) || ahead.some(x => c.div[x] === c.div[t])); }
-function sureCtx() { const sim = simulate(); if (!sim) return null; const rec = records(), R = S.real || {}, from = sim.P0 + 1, per = R.perWk || 1, L = {}; schedule();
+/* only a league read from its platform has real results. A league added by hand plays a made-up schedule: never certain */
+function sureCtx() { if (!S.real || !S.real.src) return null; const sim = simulate(); if (!sim) return null; const rec = records(), R = S.real || {}, from = sim.P0 + 1, per = R.perWk || 1, L = {}; schedule();
   return { ids: S.teams.map(T => T.id), spots: sim.P, div: R.div || {}, divs: R.div ? new Set(Object.values(R.div)).size : 0, cur: t => rec[t].w + rec[t].t / 2,
     left: t => t in L ? L[t] : (L[t] = (per > 1 ? Math.max(0, REG_WEEKS - sim.P0) : gamesLeft(t, from)) * per) }; }
 /* sure: true = certain yes, false = certain no, undefined = still open */
 const pctSure = (x, sure) => sure === true ? '100%' : sure === false ? '0%' : x >= .995 ? '>99%' : x < .005 ? '<1%' : Math.round(x * 100) + '%';
 const poOdds = (t, x) => pctSure(x, sureIn(t) ? true : sureOut(t) ? false : undefined);
-/* past the first playoff week without a bracket we can't know who is already out, so no title odds are shown */
-function titleOdds(t, x) { const w = poWhere(t); if (!w && WEEK > poLast() + 1) return '—'; return pctSure(x, w === 'champ' ? true : w === 'out' || w === 'missed' || (!w && sureOut(t)) ? false : undefined); }
+/* past the first playoff week without a bracket, or while last week's games are still open, we can't know who is through,
+   so no title odds are shown */
+function titleOdds(t, x) { const w = poWhere(t); if ((!w && WEEK > poLast() + 1) || (w && !['champ', 'out', 'missed'].includes(w) && poWaiting(poNow()))) return '—'; return pctSure(x, w === 'champ' ? true : w === 'out' || w === 'missed' || (!w && sureOut(t)) ? false : undefined); }

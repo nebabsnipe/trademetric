@@ -44,4 +44,17 @@ for (let i = 0; i < 45; i++) await ask({ u: 'https://example.com/z' + i, n: STAR
 const { seal } = await import('../api/_story.js'), s2 = { url: 'https://example.com/late', title: `${STAR} returns`, desc: `${STAR} returns to practice.`, pay: false };
 ok('too many requests from one visitor stop reaching the AI', (await ask({ u: s2.url, n: STAR, title: s2.title, desc: s2.desc, sg: seal(s2, []) }, '9.9.9.9')).ai === 0);
 ok('while other visitors are unaffected', (await ask({ u: s2.url, n: STAR, title: s2.title, desc: s2.desc, sg: seal(s2, []) }, '8.8.8.8')).ai === 1);
+/* the same story asked for by two players' owners is two summaries: nobody can swap the player for someone else */
+{ const s3 = { url: 'https://example.com/two', title: `${STAR} hurt, ${OTHER} fills in`, desc: `${STAR} left with an injury and ${OTHER} took over.`, pay: false }, sg = seal(s3, []), body = n => ({ u: s3.url, n, title: s3.title, desc: s3.desc, sg });
+  const a = await ask(body(OTHER), '4.4.4.4'), b = await ask(body(STAR), '5.5.5.5'); ok('one story about two players: each gets his own summary', a.ai === 1 && b.ai === 1 && b.prompt.includes('Player: ' + STAR), b.prompt && b.prompt.slice(-300)); }
+if (MOVED) { const { seal } = await import('../api/_story.js'), s4 = { url: 'https://example.com/guard', title: `${MOVED[1]} ruled out with a knee injury`, desc: `${MOVED[1]} will miss Sunday. Earlier in the day the team acquired a veteran guard.`, pay: false };
+  const t = await ask({ u: s4.url, n: MOVED[1], t: MOVED[3], title: s4.title, desc: s4.desc, sg: seal(s4, []), f: 'trade' }, '6.6.6.6'); ok('a story that mentions someone else\'s deal is never written up as his trade', t.ai === 1 && !/· TRADE/.test(t.prompt), t.prompt && t.prompt.slice(-300)); }
+/* the "is it about him" check, the same text on the server and the page */
+{ const cut = f => { const s = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); return s.slice(s.indexOf('/* TRADESAYS-START'), s.indexOf('/* TRADESAYS-END */')); }, A = cut('../api/news.js'), B = cut('../js/news.js');
+  ok('the trade wording check is the same in api/news.js and js/news.js', A.length > 500 && A === B);
+  const says = new Function(A + ';return tradeSays')(), T = [
+    [true, 'Michael Pittman Jr. traded to the Steelers', '', 'Michael Pittman Jr.'], [true, 'Steelers acquire WR Michael Pittman from Colts', '', 'Michael Pittman Jr.'], [true, 'Colts send receiver packing', 'Michael Pittman was officially dealt on Tuesday.', 'Michael Pittman'],
+    [true, 'Chiefs trade for star running back Kenneth Walker III', '', 'Kenneth Walker III'], [true, "D.K. Metcalf has been traded", '', 'DK Metcalf'],
+    [false, 'Michael Pittman ruled out', 'The Colts also acquired a veteran guard.', 'Michael Pittman'], [false, 'Michael Pittman signs one-year deal', 'He was released on Monday.', 'Michael Pittman'], [false, 'Steelers traded a pick for a guard', 'Michael Pittman practiced in full.', 'Michael Pittman'], [false, 'Mike Evans traded', '', 'Josh Evans'], [false, 'Trade deadline: what it means', 'Michael Pittman stays put.', 'Michael Pittman']];
+  T.forEach(([w, t, d, n]) => ok(`${w ? 'his trade' : 'not his trade'}: "${t}"`, says(t, d, n) === w)); }
 console.log(bad ? `\n${bad} FAILED` : '\nAll passed'); process.exit(bad ? 1 : 0);

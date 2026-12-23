@@ -706,7 +706,7 @@ function tmnRankCard(e){const p=byId[e.pid];if(!p)return '';const one=e.type==='
       <div class="tmn-ev-main"><div class="tmn-b-av tmn-rank-av">${av(p)}<span class="tmn-rmedal">${one?1:2}</span></div><div class="tmn-ev-txt"><h3>${esc(e.head)}</h3>${e.sub?`<p>${esc(e.sub)}</p>`:''}
         ${tmnMulti()||(e.leagues||[]).some(l=>l.bench)?`<div class="tmn-lgs">${(e.leagues||[]).map(l=>`<span class="tmn-lchip${l.bench?' bench':''}">${esc(l.name)}${l.bench?' · bench':''}</span>`).join('')}</div>`:''}</div></div></div></article>`}
 /* recaps: each story's biggest takeaway as its title plus a few key points, written once per story by /api/news */
-const TMN_RC_LS='tm-news-recap-v6';try{['v2','v3','v4','v5'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v6: only from stories the server found itself */
+const TMN_RC_LS='tm-news-recap-v7';try{['v2','v3','v4','v5','v6'].forEach(v=>localStorage.removeItem('tm-news-recap-'+v))}catch(e){}   /* v3: recaps come from the shared server store, the same text for everyone. v4: they also carry the story's kind (the card label). v5: and a fluff flag. v7: only from stories the server found itself */
 function tmnRecaps(){if(TMN.rc)return TMN.rc;try{TMN.rc=JSON.parse(localStorage.getItem(TMN_RC_LS)||'null')}catch(e){}TMN.rc=TMN.rc||{};return TMN.rc}
 async function tmnLoadRecaps(list){const R=tmnRecaps();TMN.rcTried=TMN.rcTried||new Set();
   const todo=list.filter(x=>(x.type==='art'||x.type==='lg'||x.type==='trade')&&x.url&&(!R[x.url]||tmnRcPts(R[x.url]).length<(R[x.url].pts||[]).length)&&!TMN.rcTried.has(x.url)).slice(0,30);if(!todo.length||TMN.rcBusy)return;
@@ -869,10 +869,24 @@ function tmnMoveOK(m){if(!Array.isArray(m)||m.length<4)return null;const [id,f0,
   const from=tmnTeamCode(f0),to=tmnTeamCode(t0),now=tmnTeamCode(p.t);if(!from||!to||from===to||now!==to)return null;
   const at=Date.parse(day+'T12:00:00');return at?{id,from,to,day,at}:null}
 function tmnMovesOK(){const D=window.NFL_DATA,by={};((D&&D.moves)||[]).forEach(m=>{const x=tmnMoveOK(m);if(x&&(!by[x.id]||by[x.id].at<x.at))by[x.id]=x});return by}
+/* TRADESAYS-START  Does this story say, in so many words, that this player was traded? The trade word has to be about him:
+   "Smith was traded", "acquired Smith", "trade for receiver Smith". A story about him that mentions some other deal doesn't
+   count. Kept word for word the same in api/news.js and js/news.js (scripts/test-news-seal.mjs checks it). */
+function tradeSays(title, desc, name) {
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]s?\b/g, '').replace(/\b([a-z])\.(?=[\sa-z]|$)/g, '$1').replace(/\b(jr|sr|st)\./g, '$1')
+    .replace(/[.!?;:]+(?=\s|$)|\s[-–—]+\s|[–—]/g, ' | ').replace(/[^a-z0-9|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const w = nz(name).replace(/ (jr|sr|ii|iii|iv|v)$/, '').split(' ').filter(Boolean); if (w.length < 2) return false;
+  const N = '(?:' + w.join(' ') + '|' + w[w.length - 1] + ')', T = nz(title) + ' | ' + nz(String(desc || '').slice(0, 400));
+  if (!(' ' + T + ' ').includes(' ' + w.join(' ') + ' ')) return false;
+  const AUX = '(?:(?:jr|sr|ii|iii|iv|has|have|had|was|is|been|being|be|gets|got|officially|reportedly|now|just|also|recently) ){0,4}';
+  const FILL = '(?:(?:for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|niners|seahawks|buccaneers|bucs|titans|commanders) ){0,6}';
+  return new RegExp('\\b' + N + ' ' + AUX + '(?:traded|dealt|acquired by)\\b|\\b(?:traded|trades?|trading|dealt|deals?|acquired?|acquires|acquiring|land|lands|landed) ' + FILL + N + '\\b').test(T);
+}
+/* TRADESAYS-END */
 const TMN_TR_WORD=/\b(traded|dealt|acquired?|acquires|acquiring)\b/i,TMN_TR_RUMOR=/\b(could|might|would|may|interest(ed)?\s+in|potential(ly)?|talks?|rumou?rs?|considering|exploring|shopping|candidates?|trade targets?|speculat\w*|eyeing|linked)\b/i;
 function tmnTradeStoryOK(a,pid,day){if(!a||!byId[pid])return false;const t=String(a.title||''),d=String(a.desc||'').slice(0,400),both=t+' '+d;
   const nm=norm(byId[pid].n);if(!nm||!wordIn(normT(both),nm))return false;
-  if(!TMN_TR_WORD.test(both)||TMN_TR_RUMOR.test(t)||TMN_TR_RUMOR.test(d.slice(0,220)))return false;
+  if(!TMN_TR_WORD.test(both)||!tradeSays(t,a.desc,byId[pid].n)||TMN_TR_RUMOR.test(t)||TMN_TR_RUMOR.test(d.slice(0,220)))return false;
   const at=Date.parse(a.at||0),from=Date.parse(day+'T00:00:00')-864e5;return !!at&&!!from&&at>=from}
 function tmnTrades(Ls,lg){const rk=id=>(typeof V!=='undefined'&&V&&V.rank&&V.rank[id])||999,mine=new Set();Ls.forEach(c=>c.roster.forEach(id=>mine.add(id)));
   const cut=Date.now()-14*864e5,by={},ok=tmnMovesOK();

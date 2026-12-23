@@ -196,6 +196,20 @@ const RUMOR = /\b(could|might|would|interest(ed)? in|rumou?rs?|potential|candida
 /* trade cards: the story has to say it happened, in so many words */
 const TR_WORD = /\b(traded|dealt|acquired?|acquires|acquiring)\b/i;
 const TR_RUMOR = /\b(could|might|would|may|interest(ed)?\s+in|potential(ly)?|talks?|rumou?rs?|considering|exploring|shopping|candidates?|trade targets?|speculat\w*|eyeing|linked)\b/i;
+/* TRADESAYS-START  Does this story say, in so many words, that this player was traded? The trade word has to be about him:
+   "Smith was traded", "acquired Smith", "trade for receiver Smith". A story about him that mentions some other deal doesn't
+   count. Kept word for word the same in api/news.js and js/news.js (scripts/test-news-seal.mjs checks it). */
+function tradeSays(title, desc, name) {
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]s?\b/g, '').replace(/\b([a-z])\.(?=[\sa-z]|$)/g, '$1').replace(/\b(jr|sr|st)\./g, '$1')
+    .replace(/[.!?;:]+(?=\s|$)|\s[-–—]+\s|[–—]/g, ' | ').replace(/[^a-z0-9|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const w = nz(name).replace(/ (jr|sr|ii|iii|iv|v)$/, '').split(' ').filter(Boolean); if (w.length < 2) return false;
+  const N = '(?:' + w.join(' ') + '|' + w[w.length - 1] + ')', T = nz(title) + ' | ' + nz(String(desc || '').slice(0, 400));
+  if (!(' ' + T + ' ').includes(' ' + w.join(' ') + ' ')) return false;
+  const AUX = '(?:(?:jr|sr|ii|iii|iv|has|have|had|was|is|been|being|be|gets|got|officially|reportedly|now|just|also|recently) ){0,4}';
+  const FILL = '(?:(?:for|away|the|veteran|former|pro|bowl|all|star|rookie|backup|starting|starter|wr|rb|qb|te|k|wide|receiver|wideout|running|back|quarterback|tight|end|kicker|disgruntled|unhappy|standout|speedy|[0-9]+ time|cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|niners|seahawks|buccaneers|bucs|titans|commanders) ){0,6}';
+  return new RegExp('\\b' + N + ' ' + AUX + '(?:traded|dealt|acquired by)\\b|\\b(?:traded|trades?|trading|dealt|deals?|acquired?|acquires|acquiring|land|lands|landed) ' + FILL + N + '\\b').test(T);
+}
+/* TRADESAYS-END */
 function moveOf(t) { for (const [k, re] of MOVE) if (re.test(t || '')) return k; return null; }
 /* A story that is only about a celebration (a backflip, a dance) tells a fantasy manager nothing, so it stays out.
    Only for stories labeled game, team or news: an injury, ejection or fine that happened on a celebration is real news. */
@@ -316,8 +330,9 @@ function recapLimited(ip) {
 }
 const cleanLine = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 /* v4: recaps also carry the story's kind (the card label), so everything written before is redone once. v5: plus a fluff
-   flag. v6: only written from stories the server found itself (api/_story.js), so nothing saved before that is used */
-const rk = x => (x.pay ? 'v6p|' : 'v6|') + x.u;
+   flag. v7: only written from stories the server found itself (api/_story.js), one per player, so nothing
+   saved before that is used */
+const rk = x => (x.pay ? 'v7p|' : 'v7|') + x.u + '|' + normName(x.n);   /* one per story and player, so the first person to ask can't decide who it is about */
 /* old recaps that said "headline only / no details" instead of describing the story: written again */
 const RC_EMPTY = /\b(headline only|no (supporting |further |additional |other )?(details?|information|text|context)|details? (are |were )?(not |un)available)\b/i;
 const rcBad = v => !v || !v.t || (v.pts || []).some(p => RC_EMPTY.test(p));
@@ -364,14 +379,14 @@ async function handler(req, res) {
     const raw = (req.body && Array.isArray(req.body.items)) ? req.body.items : [];
     const slow = recapLimited((String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim());
     const items = await Promise.all(raw.slice(0, 30).filter(x => x && typeof x.u === 'string' && /^https?:/.test(x.u) && typeof x.title === 'string' && x.title).map(async x => {
-      const desc = typeof x.desc === 'string' ? x.desc : '', it = { u: x.u.slice(0, 600), title: cleanLine(x.title, 220), desc: cleanLine(desc, 900), pay: !!x.pay, ok: false };
+      const desc = typeof x.desc === 'string' ? x.desc : '', it = { u: x.u.slice(0, 600), n: cleanLine(x.n, 60), title: cleanLine(x.title, 220), desc: cleanLine(desc, 900), pay: !!x.pay, ok: false };
       if (slow || x.u.length > 600 || x.title.length > 1000 || desc.length > 2000) return it;
       const st = { url: x.u, title: x.title, pay: !!x.pay }, who = openSeal(x.sg, { ...st, desc }) || (desc ? null : openSeal(x.sg, { ...st, desc: x.title }));
       const nm = who && normName(x.n); if (!nm) return it;
       if (!who.includes(nm) && !(' ' + normName(x.title + ' ' + desc) + ' ').includes(' ' + nm + ' ')) return it;   // the story isn't about him
       const f = await factsFor(x.n, String(x.t || '').toUpperCase().slice(0, 4), req.headers.host); if (!f) return it;   // not a fantasy player
       /* written up as a trade only when our own data confirmed the move and the story says it happened, never on the page's word */
-      const said = x.title + ' ' + desc.slice(0, 400), trade = x.f === 'trade' && !!f.move && TR_WORD.test(said) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
+      const trade = x.f === 'trade' && !!f.move && tradeSays(x.title, desc, f.n) && !TR_RUMOR.test(x.title) && !TR_RUMOR.test(desc.slice(0, 220));
       return { ...it, ok: true, n: f.n, pos: f.pos, t: f.t, ctx: f.ctx, f: trade ? 'trade' : '', from: trade ? f.move.from : '', to: trade ? f.move.to : '' };
     }));
     const v = await recapAll(items);

@@ -529,9 +529,10 @@ const sleeperDst=pid=>/^[A-Z]{2,3}$/.test(pid)?'dst-'+(pid==='LA'?'lar':pid.toLo
 /* Real lineups and the platform's own fantasy points for this week, so numbers match Sleeper or ESPN exactly */
 async function loadSleeperLineups(){const src=S.real&&S.real.src;if(!src||src.type!=='sleeper')return;
   try{const u=`https://api.sleeper.app/v1/league/${src.league}`,wk=WEEK,[ms,br]=await Promise.all([getJSON(`${u}/matchups/${wk}`),poWeek()&&S.real.set?getJSON(u+'/winners_bracket').catch(()=>null):null]),out={},pts={},team={};
+    if(!S.real||S.real.src!==src)return;   /* another league was opened meanwhile */
     if(br&&wk===WEEK){const po=poSleeper(br,src.rid,S.real.set,ms);
       /* a round that lasts two weeks: what each team scored in its first week */
-      if(po&&po.long){const g=Object.values(po.tree).find(x=>x.wks.includes(WEEK));if(g&&g.wks[0]<WEEK){const m0=await getJSON(`${u}/matchups/${g.wks[0]}`).catch(()=>null);(m0||[]).forEach(m=>{const t=src.rid[m.roster_id];if(t)po.base[t]=+m.points||0})}}
+      if(po&&po.long){const g=Object.values(po.tree).find(x=>x.wks.includes(WEEK));if(g&&g.wks[0]<WEEK){const m0=await getJSON(`${u}/matchups/${g.wks[0]}`).catch(()=>null);if(!S.real||S.real.src!==src)return;(m0||[]).forEach(m=>{const t=src.rid[m.roster_id];if(t)po.base[t]=+m.points||0})}}
       if(poSet(S.real,po)){SCHED=null;SIM_CACHE={v:-1};PO_NEW=true}}
     (ms||[]).forEach(m=>{const tid=src.rid[m.roster_id];if(!tid)return;team[tid]=+m.points||0;
       Object.entries(m.players_points||{}).forEach(([pid,v])=>{const id=src.pmap[pid]||sleeperDst(pid);if(id)pts[id]=+v||0});
@@ -548,7 +549,7 @@ function readEspnWeek(d){const src=S.real&&S.real.src;if(!d||!src||src.type!=='e
   LIVE_LU=out;PLAT={src:'ESPN',pts,team,at:Date.now()}}
 async function loadEspnWeek(){const src=S.real&&S.real.src;if(!src||src.type!=='espn')return;
   const creds=src.priv?(IMP.espnCreds||espnSaved()):null;if(src.priv&&!(creds&&creds.s2))return;
-  try{readEspnWeek(await espnFetch(src.league,creds,WEEK))}catch(e){}}
+  try{const d=await espnFetch(src.league,creds,WEEK);if(S.real&&S.real.src===src)readEspnWeek(d)}catch(e){}}
 /* ===== Background league sync: rosters, team names, records, starters and points.
    Runs when the site opens and every few minutes. Scoring settings, follows and everything else stay as they are. ===== */
 var SLP_IDS=null,SYNC_AT=0,POOL_DIRTY=false;
@@ -557,10 +558,11 @@ function irChanged(T,ids){const a=[...(T.ir||[])].sort().join(),b=[...new Set(id
 function rosterChanged(T,ids){const a=[...T.players].sort().join(),b=[...ids].sort().join();if(a===b)return false;T.players=ids;return true}
 async function syncSleeper(){const src=S.real&&S.real.src;if(!src||src.type!=='sleeper')return false;let changed=false;
   const [rosters,users,lg]=await Promise.all([getJSON(`https://api.sleeper.app/v1/league/${src.league}/rosters`),getJSON(`https://api.sleeper.app/v1/league/${src.league}/users`),getJSON(`https://api.sleeper.app/v1/league/${src.league}`).catch(()=>null)]);
+  if(!S.real||S.real.src!==src)return false;
   if(lg&&lg.settings){const n=lg.settings.reserve_slots||0;if(S.league.slots.IR!==n){S.league.slots.IR=n;changed=true}
     const ok=sleeperIrOk(lg.settings);if((S.league.irOk||[]).join()!==ok.join()){S.league.irOk=ok;changed=true}if(setTdl(S.league,sleeperTdl(lg.settings)))changed=true;
     if(realSet(S.real,sleeperSet(lg.settings),Object.fromEntries(rosters.map(r=>[src.rid[r.roster_id],r.settings&&r.settings.division||0]))))changed=true}
-  let ids=await sleeperIds();
+  let ids=await sleeperIds();if(!S.real||S.real.src!==src)return false;
   /* re-check saved Sleeper-to-player links against Sleeper's real names; drop any that were matched loosely */
   if(ids&&Object.keys(ids).length)for(const [pid,id] of Object.entries(src.pmap)){const x=ids[pid],q=byId[id];if(x&&(!q||norm(q.n)!==norm(x[0])))delete src.pmap[pid]}
   for(const r of rosters){const tid=src.rid[r.roster_id],T=tid&&teamById(tid);if(!T)continue;
@@ -594,7 +596,7 @@ function syncPlayed(){if(!S.real||!S.real.rec)return;const g=Math.max(0,...Objec
 async function loadPlatform(){const src=S.real&&S.real.src;if(!src)return;let changed=false;
   try{if(src.type==='sleeper'){changed=await syncSleeper();await loadSleeperLineups()}
     else if(src.type==='espn'){const creds=src.priv?(IMP.espnCreds||espnSaved()):null;if(src.priv&&!(creds&&creds.s2))return;
-      const d=await espnFetch(src.league,creds,WEEK);changed=syncEspnRosters(d);readEspnWeek(d)}}catch(e){}
+      const d=await espnFetch(src.league,creds,WEEK);if(!S.real||S.real.src!==src)return;changed=syncEspnRosters(d);readEspnWeek(d)}}catch(e){}
   SYNC_AT=Date.now();if(PO_NEW){PO_NEW=false;changed=true}if(POOL_DIRTY){POOL_DIRTY=false;setPool();changed=true}if(changed){REC_CACHE={v:-1};save();rebuildOwn()}}
 async function syncNow(){if(S.real&&S.real.src){await loadPlatform();recompute();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}syncSavedLeagues()}
 /* ===== Every saved league stays current, not only the one on screen =====
@@ -1049,7 +1051,8 @@ function luSwaps(E){let M=[];for(;;){
     if(!m){if(g>(end?end.g:0))end={g,path:[...s.path,e]}}
     else if(!at.has(m.i)||g-m.w>at.get(m.i).g){at.set(m.i,{g:g-m.w,path:[...s.path,e,m]});ch=true}})}
   if(!end)return M;M=[...M.filter(m=>!end.path.includes(m)),...end.path.filter(e=>!M.includes(e))]}}
-function lineupAlerts(LU){if(!LU||!S||!myTeam())return [];const out=[],app=luApp(),open=[];
+function lineupAlerts(LU){if(!LU||!S||!myTeam()||poDone())return [];   /* no lineup advice once your season is over */
+  const out=[],app=luApp(),open=[];
   const elig=x=>x.el||ELIG[x.label]||[x.label],pj=id=>G[id]?G[id].projNext||0:0;
   const pickTxt=x=>{const pos=elig(x).map(p=>p==='DST'?'defense':p==='K'?'kicker':p);return (pos[0]==='RB'?'an ':'a ')+(pos.length>1?pos.slice(0,-1).join(', ')+' or '+pos.slice(-1):pos[0])};
   const ok=id=>{const g=G[id];return g&&g.next&&!LU_BAD[stOf(id)]&&!kickedOff(id)};
@@ -1802,7 +1805,7 @@ function projRec(o,r){const w=Math.round(o.wins),all=r.w+r.l+r.t+Math.max(0,REG_
 function renderSeason(){
   const sim=simulate(),me=S.me;$('season-kicker').textContent=`${S.league.name||'My League'} · ${N_SIM.toLocaleString()} simulated seasons`;
   if(!sim){$('sim-hero').innerHTML='<div class="card"><p class="empty" style="margin:0">Add at least two teams in League Hub.</p></div>';$('sim-race').innerHTML=$('sim-need').innerHTML=$('road').innerHTML=$('tiebreak').innerHTML='';return}
-  const rec=records(),o=sim[me],ids=S.teams.map(T=>T.id),n=ids.length,P=sim.P,ord=[...ids].sort((a,b)=>sim[b].playoff-sim[a].playoff||sim[b].wins-sim[a].wins),myRank=ord.indexOf(me)+1,gw=t=>rec[t].w+rec[t].t/2,std=[...ids].sort((a,b)=>(sim.po?sim[b].title-sim[a].title||poRank(b)-poRank(a):0)||gw(b)-gw(a)||rec[b].pf-rec[a].pf);
+  const rec=records(),o=sim[me],ids=S.teams.map(T=>T.id),n=ids.length,P=sim.P,ord=[...ids].sort((a,b)=>sim[b].playoff-sim[a].playoff||sim[b].wins-sim[a].wins),myRank=ord.indexOf(me)+1,gw=t=>rec[t].w+rec[t].t/2,std=[...ids].sort((a,b)=>(sim.po?poRank(b)-poRank(a)||(poWaiting(poNow())?0:sim[b].title-sim[a].title):0)||gw(b)-gw(a)||rec[b].pf-rec[a].pf);
   const tone=o.playoff>=.6?'good':o.playoff>=.3?'mid':'bad',left=REG_WEEKS-sim.P0,PW=sim.po?poWhere(me):null;
   /* hero: dial */
   $('sim-hero').innerHTML=`<div class="card sim-hero"><div class="dial-wrap ${PW?(PW==='out'||PW==='missed'?'bad':'good'):tone}">${dialSvg(PW?o.title:o.playoff)}<div class="dial-num"><b>${PW?titleOdds(me,o.title):poOdds(me,o.playoff)}</b><span>${PW?'title odds':'playoff odds'}</span></div></div>
@@ -1812,11 +1815,11 @@ function renderSeason(){
   /* race: a clean ranked table with the playoff line */
   const bar=x=>`<div class="pr-bar"><i style="width:${Math.max(1.5,x*100)}%"></i></div>`;
   $('sim-race').innerHTML=`<div class="card-h"><h2>Playoff race</h2><span class="note">${PW?'From your league\'s bracket':`Top ${P} of ${n} make the playoffs`}</span></div>
-    <div class="race2${PW?' in-po':''}"><div class="r2 r2-h${PW?' nobye':''}"><span>#</span><span>Team</span><span class="r2-odds">${PW?'Playoffs':'Playoff odds'}</span>${P===6&&!PW?'<span class="r2-c r2-bye">Bye</span>':''}<span class="r2-c">Title</span><span class="r2-c r2-pw">${PW?'Record':'Proj.'}</span></div>
+    <div class="race2${PW?' in-po':''}"><div class="r2 r2-h${P===6&&!PW?'':' nobye'}"><span>#</span><span>Team</span><span class="r2-odds">${PW?'Playoffs':'Playoff odds'}</span>${P===6&&!PW?'<span class="r2-c r2-bye">Bye</span>':''}<span class="r2-c">Title</span><span class="r2-c r2-pw">${PW?'Record':'Proj.'}</span></div>
     ${std.map((t,i)=>{const T=teamById(t),x=sim[t],cls=x.playoff>=.75?'hi':x.playoff>=.35?'md':'lo';return `${i===P&&!PW?`<div class="r2-cut"><span>Playoff line</span></div>`:''}
       <div class="r2${t===me?' me':''}${P===6&&!PW?'':' nobye'}"><span class="r2-rk">${i+1}</span>
         <span class="r2-team"><i class="tsq" style="background:${teamColor(t)}"></i><span class="r2-nm"><b>${esc(T.name)}</b><small>${recTxt(t)} · ${f1(rec[t].pf)} pts</small></span>${t===me?'<span class="tag mine">You</span>':''}</span>
-        ${PW?`<span class="r2-odds r2-st">${PO_TXT[poWhere(t)]}</span>`:`<span class="r2-odds ${cls}">${bar(x.playoff)}<b>${poOdds(t,x.playoff)}</b></span>`}${P===6&&!PW?`<span class="r2-c r2-bye">${pctSure(x.bye)}</span>`:''}<span class="r2-c">${titleOdds(t,x.title)}</span><span class="r2-c r2-pw">${PW?recTxt(t):projRec(x,rec[t])}</span></div>`}).join('')}</div>
+        ${PW?`<span class="r2-odds r2-st">${({missed:'Missed',wait:'Waiting'})[poWhere(t)]||PO_TXT[poWhere(t)]}</span>`:`<span class="r2-odds ${cls}">${bar(x.playoff)}<b>${poOdds(t,x.playoff)}</b></span>`}${P===6&&!PW?`<span class="r2-c r2-bye">${pctSure(x.bye)}</span>`:''}<span class="r2-c">${titleOdds(t,x.title)}</span><span class="r2-c r2-pw">${PW?recTxt(t):projRec(x,rec[t])}</span></div>`}).join('')}</div>
     ${howLink('sim')}`;
   renderNeed(sim,rec);
   let road='';for(let w=WEEK;w<=REG_WEEKS;w++){const oid=oppOf(me,w);if(!oid)continue;const A=weekLine(myTeam().players,w,null),Bm=weekLine(teamById(oid).players,w,null),p=lineP(A,Bm,w);
@@ -1829,9 +1832,9 @@ function renderSeason(){
     ${near.map(t=>`<div class="tb-row${t===me?' me':''}"><span class="owner"><i style="background:${teamColor(t)}"></i>${esc(teamById(t).name)}</span><span class="num">${recTxt(t)}</span><span class="num">${f1(rec[t].pf)}</span><span class="num ${t===me?'':rec[t].pf>rec[me].pf?'bad':'good'}">${t===me?'—':(rec[t].pf>rec[me].pf?'+':'−')+f1(Math.abs(rec[t].pf-rec[me].pf))}</span></div>`).join('')}
     <p class="note" style="margin:10px 0 0">${(()=>{const above=near.filter(t=>t!==me&&rec[t].pf>rec[me].pf).length,below=near.length-1-above;return below>=above?`You win the points tiebreaker against ${below} of the ${near.length-1} teams near your record.`:`You'd lose a points tiebreaker to ${above} of the ${near.length-1} teams near your record, so wins matter more.`})()}</p>`;
 }
-const poRank=t=>({champ:4,alive:3,bye:3,out:2,missed:1})[poWhere(t)]||0;
+const poRank=t=>({champ:4,alive:3,bye:3,wait:3,out:2,missed:1})[poWhere(t)]||0;
 const poLine=w=>{const c=poNow().champ;return w==='champ'?'You won your league.':c?`Your season is over. ${esc((teamById(c)||{}).name||'Another team')} won the title.`:
-  w==='alive'?'Finished games keep their real result. The odds play out what is left of your league\'s bracket.':w==='bye'?'You play in the next round. The odds play out what is left of your league\'s bracket.':'Your season is over. The list below shows who can still win it.'};
+  w==='alive'?'Finished games keep their real result. The odds play out what is left of your league\'s bracket.':w==='wait'?'Your league hasn\'t closed last week\'s games yet. The odds come back once it does.':w==='bye'?'You play in the next round. The odds play out what is left of your league\'s bracket.':'Your season is over. The list below shows who can still win it.'};
 /* what needs to happen: the record you need over the rest of the season */
 function gamesLeft(t,from){const sc=schedule();let n=0;for(let w=from;w<=REG_WEEKS;w++)if((sc[w]||[]).some(([a,b])=>a===t&&b||b===t&&a))n++;return n}
 function clinchK(sim,rec){const L=gamesLeft(S.me,sim.P0+1);for(let k=0;k<=L;k++)if(sureIn(S.me,k))return k;return null}

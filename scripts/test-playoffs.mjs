@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import vm from 'node:vm';
 const src = fs.readFileSync(new URL('../js/playoffs.js', import.meta.url), 'utf8');
 let bad = 0; const eq = (n, a, b) => { const A = JSON.stringify(a), B = JSON.stringify(b); console.log((A === B ? 'ok    ' : 'FAIL  ') + n + (A === B ? '' : `\n        got  ${A}\n        want ${B}`)); if (A !== B) bad++; };
-const world = (WEEK, real = {}, extra = {}) => { const c = { WEEK, S: { me: 't1', real: { regWeeks: 14, src: { type: 'sleeper' }, ...real }, teams: Array.from({ length: 12 }, (_, i) => ({ id: 't' + (i + 1), name: 'Team ' + (i + 1) })) }, esc: x => x, REG_WEEKS: 14, teamById: id => ({ id, name: 'Team ' + id.slice(1) }), schedule() {}, ...extra }; vm.createContext(c); vm.runInContext(src + '\n;this.api={poSleeper,poEspn,poSet,poWhere,poNow,poGames,poNoGame,sureIn,sureOut,pctSure,titleOdds,poOdds,poCan,poRounds}', c); return c; };
+const world = (WEEK, real = {}, extra = {}) => { const c = { WEEK, S: { me: 't1', real: { regWeeks: 14, src: { type: 'sleeper' }, ...real }, teams: Array.from({ length: 12 }, (_, i) => ({ id: 't' + (i + 1), name: 'Team ' + (i + 1) })) }, esc: x => x, REG_WEEKS: 14, teamById: id => ({ id, name: 'Team ' + id.slice(1) }), schedule() {}, ...extra }; vm.createContext(c); vm.runInContext(src + '\n;this.api={poSleeper,poEspn,poSet,poWhere,poNow,poGames,poNoGame,sureIn,sureOut,pctSure,titleOdds,poOdds,poCan,poRounds,poDone}', c); return c; };
 const rid = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, 't' + (i + 1)])), st = (c, ids) => Object.fromEntries(ids.map(t => [t, c.api.poWhere(t)])), sorted = a => [...a].sort();
 
 /* ---- Sleeper, six teams, seeds 1 and 2 on a bye ---- */
@@ -28,6 +28,15 @@ const ms = (...p) => p.flatMap(([a, b], i) => [{ roster_id: a, matchup_id: b ? i
   eq('  a two-week round never becomes a one-week matchup', [c.api.poNow().long, c.api.poGames()], [true, []]); }
 { const c = world(15); eq('Sleeper: no bracket yet', [c.api.poSleeper([], rid, {}, []), c.api.poSleeper(null, rid, {}, []), c.api.poWhere('t1')], [null, null, null]);
   c.S.real.po = { wk: 14, in: ['t1'], alive: ['t1'], now: [], tree: {} }; eq('  a bracket read for another week is not used', c.api.poNow(), null); }
+
+{ const c = world(17), po = c.api.poSleeper(SB({ 1: { w: 5, l: 4 }, 2: { w: 3, l: 6 }, 3: { t2: 5 }, 4: { t2: 3 } }), rid, { playoff_week_start: 15 }, ms([1], [5], [2], [3])); c.S.real.po = po;
+  eq('between rounds: last week not closed yet, so nobody is told they have a bye', [st(c, ['t1', 't5', 't4']), c.api.titleOdds('t1', 1), c.api.titleOdds('t4', 0)], [{ t1: 'wait', t5: 'wait', t4: 'out' }, '—', '0%']);
+  eq('  and the card says so', /waiting for your league to close/.test(c.api.poNoGame()), true); }
+{ const c = world(15), po = c.api.poSleeper([{ r: 1, m: 1, t1: 1, t2: 4 }, { r: 1, m: 2, t1: 2, t2: 3 }, { r: 2, m: 3, t1: { w: 1 }, t2: { w: 2 }, p: 1 }], rid, { playoff_week_start: 15 }, ms([1, 4], [2, 3])); 
+  eq('Sleeper: places written inside t1 and t2 are read too', sorted(po.alive), ['t1', 't2', 't3', 't4']);
+  eq('Sleeper: a bracket nobody can win is treated as unreadable', c.api.poSleeper([{ r: 1, m: 3, t1: null, t2: null, p: 1 }], rid, {}, []), null); }
+{ const c = world(17); c.S.real.po = c.api.poSleeper(SB({ 1: { w: 5, l: 4 }, 2: { w: 3, l: 6 }, 3: { t2: 5, w: 1, l: 5 }, 4: { t2: 3, w: 2, l: 3 } }), rid, { playoff_week_start: 15 }, ms([1, 2])); 
+  eq('your season is done only when you are out with no game', [c.api.poDone(), (c.S.me = 't5', c.api.poDone())], [false, true]); }
 
 /* ---- ESPN ---- */
 const g = (p, a, b, winner = 'UNDECIDED', tier = 'WINNERS_BRACKET', pts) => ({ matchupPeriodId: p, home: { teamId: a, ...(pts ? { pointsByScoringPeriod: pts[0] } : {}) }, ...(b ? { away: { teamId: b, ...(pts ? { pointsByScoringPeriod: pts[1] } : {}) } } : {}), winner, playoffTierType: tier });
@@ -56,5 +65,6 @@ eq('certain out: enough teams already have more wins than possible', [sure([9, 9
   eq('divisions: safe without them, not with them', [sure([9, 6, 5, 1, 1, 1], 3, 2).sureIn('t1'), sure([9, 6, 5, 1, 1, 1], 3, 2, { div }).sureIn('t1')], [true, false]);
   eq('divisions: a team that can still win its division is not out', [sure([9, 9, 9, 2, 3, 3], 3, 2).sureOut('t4'), sure([9, 9, 9, 2, 3, 3], 3, 2, { div }).sureOut('t4')], [true, false]); }
 { const a = sure([9, 5, 5, 5], 0, 2); eq('percent text', [a.pctSure(1), a.pctSure(.9951), a.pctSure(.994), a.pctSure(0), a.pctSure(.0049), a.pctSure(.005), a.pctSure(1, true), a.pctSure(.2, false)], ['>99%', '>99%', '99%', '<1%', '<1%', '1%', '100%', '0%']); }
+{ const a = sure([11, 7, 7, 7, 6, 6, 6, 5], 3, 4, { src: null }); eq('a league added by hand is never certain', [a.sureIn('t1'), a.sureOut('t8')], [false, false]); }
 eq('a league where everyone makes it: never called certain from bad settings', sure([5, 5], 3, 2).sureIn('t1'), false);
 console.log(bad ? `\n${bad} FAILED` : '\nAll passed'); process.exit(bad ? 1 : 0);

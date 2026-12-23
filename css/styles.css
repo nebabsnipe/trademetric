@@ -938,6 +938,9 @@ body.signed-out .league-switch{display:none}
 .r2-cut span{position:relative;margin-left:12px;background:var(--surface);padding:0 10px;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
 @media (max-width:700px){.r2,.r2.nobye{grid-template-columns:22px minmax(0,1fr) 92px 40px;gap:10px;padding:10px 4px}.r2-bye,.r2-pw{display:none}.r2-odds{grid-template-columns:minmax(0,1fr);gap:4px}.r2-odds b{order:-1}.r2-odds .pr-bar{height:6px}.r2-h .r2-odds{text-align:right}}
 @media (max-width:420px){.r2,.r2.nobye{grid-template-columns:20px minmax(0,1fr) 72px}.r2>.r2-c{display:none}.r2-nm b{font-size:13.5px}}
+/* fantasy playoffs: where each team stands and its title odds, on phones too */
+.r2-st{display:block;font-size:14px}
+@media (max-width:700px){.in-po .r2,.in-po .r2.nobye{grid-template-columns:20px minmax(0,1fr) 84px 44px}.in-po .r2>.r2-c{display:block}.in-po .r2>.r2-pw{display:none}.r2-st{font-size:13px}}
 /* What needs to happen */
 .need-hero{display:flex;align-items:center;gap:16px;padding:16px;border-radius:12px;background:var(--surface-2);margin-bottom:12px;border-left:5px solid var(--muted)}
 .need-hero.good{border-left-color:var(--good)}.need-hero.mid{border-left-color:var(--accent)}.need-hero.bad{border-left-color:var(--bad)}
