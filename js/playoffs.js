@@ -50,7 +50,7 @@ function poEspn(d, rid) { const st = (d.settings && d.settings.scheduleSettings)
   ps.forEach(p => { open = []; W.filter(m => +m.matchupPeriodId === p).forEach(m => { const a = rid[m.home.teamId], b = m.away && rid[m.away.teamId]; if (!a) return;
       if (!b) { open.push(from[a] || a); return; }                                            /* a bye: straight through to the next round */
       const k = 'g' + ++id, w = m.winner === 'HOME' ? a : m.winner === 'AWAY' ? b : null, wks = wksOf(p); tree[k] = { a: from[a] || a, b: from[b] || b, w, wks };
-      if (!w && wks.includes(WEEK) && wks[0] < WEEK) { const pts = x => Object.entries(x.pointsByScoringPeriod || {}).reduce((s, [q, v]) => s + (+q < WEEK ? +v || 0 : 0), 0); if (m.home.pointsByScoringPeriod && m.away.pointsByScoringPeriod) { base[a] = pts(m.home); base[b] = pts(m.away); } }
+      if (!w && wks.includes(WEEK) && wks[0] < WEEK) { const pts = x => Object.entries(x.pointsByScoringPeriod || {}).reduce((s, [q, v]) => s + (+q < WEEK ? +v || 0 : 0), 0); const need = wks.filter(q => q < WEEK), has = x => need.every(q => x.pointsByScoringPeriod && x.pointsByScoringPeriod[q] != null); if (has(m.home) && has(m.away)) { base[a] = pts(m.home); base[b] = pts(m.away); } }
       if (w) from[w] = { w: k }; open.push({ w: k }); }); });
   /* teams with a bye that ESPN doesn't list as a game: seeds inside the playoffs that aren't in any bracket game yet */
   const listed = new Set(W.flatMap(m => [rid[m.home.teamId], m.away && rid[m.away.teamId]])), spots = +st.playoffTeamCount || 0;
@@ -94,11 +94,12 @@ function sureIn(t, extra = 0) { const po = poNow(); if (po) return po.in.include
   /* a division whose teams all trail us still sends its winner */
   const held = c.divs > 1 ? new Set(c.ids.filter(x => c.div[x] !== c.div[t] && !th.some(y => c.div[y] === c.div[x])).map(x => c.div[x])).size : 0;
   return th.length + held < c.spots; }
-function sureOut(t, extra = null) { const po = poNow(); if (po) return !po.in.includes(t); const c = sureCtx(); if (!c) return false; const max = c.cur(t) + (extra == null ? c.left(t) : extra), ahead = c.ids.filter(x => x !== t && c.cur(x) > max);
+function sureOut(t, extra = null) { const po = poNow(); if (po) return !po.in.includes(t); const c = sureCtx(); if (!c) return false; /* extra = wins against opponents; in leagues that also play the league average, those extra wins are still possible on top */
+  const max = c.cur(t) + (extra == null ? c.left(t) : extra + c.avgLeft), ahead = c.ids.filter(x => x !== t && c.cur(x) > max);
   return ahead.length >= c.spots && (!(c.divs > 1) || ahead.some(x => c.div[x] === c.div[t])); }
 /* only a league read from its platform has real results. A league added by hand plays a made-up schedule: never certain */
 function sureCtx() { if (!S.real || !S.real.src) return null; const sim = simulate(); if (!sim) return null; const rec = records(), R = S.real || {}, from = sim.P0 + 1, per = R.perWk || 1, L = {}; schedule();
-  return { ids: S.teams.map(T => T.id), spots: sim.P, div: R.div || {}, divs: R.div ? new Set(Object.values(R.div)).size : 0, cur: t => rec[t].w + rec[t].t / 2,
+  return { ids: S.teams.map(T => T.id), spots: sim.P, div: R.div || {}, avgLeft: per > 1 ? Math.max(0, REG_WEEKS - sim.P0) : 0, divs: R.div ? new Set(Object.values(R.div)).size : 0, cur: t => rec[t].w + rec[t].t / 2,
     left: t => t in L ? L[t] : (L[t] = (per > 1 ? Math.max(0, REG_WEEKS - sim.P0) : gamesLeft(t, from)) * per) }; }
 /* sure: true = certain yes, false = certain no, undefined = still open */
 const pctSure = (x, sure) => sure === true ? '100%' : sure === false ? '0%' : x >= .995 ? '>99%' : x < .005 ? '<1%' : Math.round(x * 100) + '%';

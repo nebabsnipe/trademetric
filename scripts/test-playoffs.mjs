@@ -59,6 +59,9 @@ const ED = (schedule, o = {}) => ({ settings: { scheduleSettings: { matchupPerio
   eq('ESPN season over', [po.champ, st(c, ['t1', 't4', 't9'])], ['t4', { t1: 'out', t4: 'champ', t9: 'missed' }]); }
 { const c = world(16), po = c.api.poEspn(ED([g(15, 1, 4, 'UNDECIDED', 'WINNERS_BRACKET', [{ 15: 120.5 }, { 15: 90 }]), g(15, 2, 3, 'UNDECIDED', 'WINNERS_BRACKET', [{ 15: 80 }, { 15: 81 }])], { playoffTeamCount: 4, matchupPeriods: { 15: [15, 16], 16: [17, 18] } }), rid); c.S.real.po = po;
   eq('ESPN two-week round keeps the first week\'s points', [po.long, po.base.t1, po.base.t4, po.tree[po.fin].wks], [true, 120.5, 90, [17, 18]]); }
+{ const c = world(16), mk = p => c.api.poEspn(ED([g(15, 1, 4, 'UNDECIDED', 'WINNERS_BRACKET', p), g(15, 2, 3, 'UNDECIDED', 'WINNERS_BRACKET', [{ 15: 0 }, { 15: 81 }])], { playoffTeamCount: 4, matchupPeriods: { 15: [15, 16], 16: [17, 18] } }), rid);
+  c.S.real.po = mk([{}, { 16: 12 }]); const a = c.api.titleOdds('t1', .6); c.S.real.po = mk([{ 15: 0 }, { 15: 90 }]);
+  eq('ESPN two-week round: no odds without the first week\'s points, and a real zero counts', [a, c.api.titleOdds('t1', .6)], ['—', '60%']); }
 { const c = world(15); eq('ESPN: bracket not posted yet', c.api.poEspn(ED([]), rid), null); }
 
 /* ---- certain or not ---- */
@@ -71,6 +74,7 @@ eq('certain out: enough teams already have more wins than possible', [sure([9, 9
   eq('divisions: safe without them, not with them', [sure([9, 6, 5, 1, 1, 1], 3, 2).sureIn('t1'), sure([9, 6, 5, 1, 1, 1], 3, 2, { div }).sureIn('t1')], [true, false]);
   eq('divisions: a team that can still win its division is not out', [sure([9, 9, 9, 2, 3, 3], 3, 2).sureOut('t4'), sure([9, 9, 9, 2, 3, 3], 3, 2, { div }).sureOut('t4')], [true, false]); }
 { const a = sure([9, 5, 5, 5], 0, 2); eq('percent text', [a.pctSure(1), a.pctSure(.9951), a.pctSure(.994), a.pctSure(0), a.pctSure(.0049), a.pctSure(.005), a.pctSure(1, true), a.pctSure(.2, false)], ['>99%', '>99%', '99%', '<1%', '<1%', '1%', '100%', '0%']); }
+{ const a = sure([6, 10, 10, 10, 10, 3], 3, 4, { perWk: 2 }); eq('leagues that also play the league average: the extra win can still save you', [a.sureOut('t1', 1), a.sureOut('t1', 0), a.sureOut('t6')], [false, true, true]); }
 { const a = sure([11, 7, 7, 7, 6, 6, 6, 5], 3, 4, { src: null }); eq('a league added by hand is never certain', [a.sureIn('t1'), a.sureOut('t8')], [false, false]); }
 eq('a league where everyone makes it: never called certain from bad settings', sure([5, 5], 3, 2).sureIn('t1'), false);
 console.log(bad ? `\n${bad} FAILED` : '\nAll passed'); process.exit(bad ? 1 : 0);
