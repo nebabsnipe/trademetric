@@ -83,7 +83,8 @@ async function roster(req) {
 
 /* ---------- storage ---------- */
 const mem = new Map();
-const svc = () => ({ apikey: SUPA_SERVICE, Authorization: 'Bearer ' + SUPA_SERVICE, 'content-type': 'application/json' });
+/* new "sb_secret_" keys go on the apikey header only (as in _shared.js) */
+const svc = () => ({ apikey: SUPA_SERVICE, 'content-type': 'application/json', ...(SUPA_SERVICE.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + SUPA_SERVICE }) });
 async function dbGet(id) {
   if (!SUPA_SERVICE) return null;
   try {
