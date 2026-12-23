@@ -22,7 +22,7 @@ export async function askAI(req, content, { system, max = 2500, ms = 25000 } = {
       const r = await fetch('https://ai-gateway.vercel.sh/v1/messages', {
         method: 'POST', signal: ctl.signal,
         headers: { authorization: 'Bearer ' + pass, 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: MODEL, max_tokens: max, thinking: { type: 'disabled' }, ...(system ? { system } : {}), messages: [{ role: 'user', content }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: max, temperature: 0, thinking: { type: 'disabled' }, ...(system ? { system } : {}), messages: [{ role: 'user', content }] }),
       });
       if ((r.status === 429 || r.status === 503) && !i && end - Date.now() > 8000) { await new Promise(ok => setTimeout(ok, 3000)); continue; }
       if (!r.ok) return { error: `HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}`, status: r.status };
@@ -30,4 +30,13 @@ export async function askAI(req, content, { system, max = 2500, ms = 25000 } = {
       return text ? { text } : { error: 'empty answer, stop=' + j.stop_reason, status: r.status };
     } catch (e) { return { error: String(e && e.message || e).slice(0, 150), status: 0 }; } finally { clearTimeout(t); }
   }
+}
+
+/* Is this line backed by what the AI was given? Every number in it has to appear in the source, and a prediction ("should
+   play", "likely out", "opens a window") only counts when the source makes it. Lines that fail are dropped, not shown. */
+const GUESS = ['should', 'likely', 'unlikely', 'probably', 'could', 'may', 'might', 'expect', 'expected', 'expects', 'poised', 'set to', 'window', 'potentially', 'potential', 'hopes', 'opportunity', 'eligible', 'at least'];
+export function backed(line, source) {
+  const flat = s => ' ' + String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9.%]+/g, ' ').replace(/\.(?=\s|$)/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const L = flat(line), S = flat(source), nums = s => (s.match(/\d+(?:\.\d+)?/g) || []).map(Number), have = new Set(nums(S));
+  return nums(L).every(n => have.has(n)) && GUESS.every(g => !L.includes(' ' + g + ' ') || S.includes(' ' + g + ' '));
 }
