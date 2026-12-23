@@ -374,7 +374,7 @@ function fxHtml(g){const f=(g.fx||[]).slice().sort((a,b)=>Math.abs(b.v)-Math.abs
 function riskHtml(id){const r=G[id]&&G[id].risk2;if(!r)return '';return `<span class="rk rk${r.lvl}" title="${esc(r.why.join(' '))}">${RISK_TXT[r.lvl]} risk</span>`}
 function recompute(){computeBoosts();V=valuate(S.league);B=valuate(BASELINE);derive();blendPlat();applyLive();rebuildOwn();VER++}
 /* ===== Platform projections (/api/proj): ESPN's and Sleeper's own weekly projections, scored with your league's settings.
-   They update through the week with injuries and depth charts, so they make up 90% of each weekly projection; TradeMetric's model is the other 10%. ===== */
+   They update through the week with injuries and depth charts, and are blended with TradeMetric's own model. ===== */
 const PLAT_W=.9;let PROJ=null,PROJ_TIMER=null;
 function platPts(e,pos){if(!e)return null;const sc=S.league.sc;if(!e.s)return e.ppr;
   if(pos==='K')return kPts(e.s,sc);if(pos==='DST')return linePts(e.s,'DST',sc);
@@ -400,8 +400,6 @@ async function loadProj(){clearTimeout(PROJ_TIMER);
   try{const r=await fetch('/api/proj?week='+WEEK+'&b='+Math.floor(Date.now()/300000));if(r.ok){const j=await r.json();
     if(j&&j.sources&&j.week===WEEK){readProj(j);recompute();const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()}}}catch(e){}
   PROJ_TIMER=setTimeout(()=>{if(document.hidden)document.addEventListener('visibilitychange',loadProj,{once:true});else loadProj()},5*60e3)}
-function platHtml(g){const x=g.plat;if(!x||!g.next)return '';const it=[x.espn!=null?`ESPN <b>${f1(x.espn)}</b>`:'',x.sleeper!=null?`Sleeper <b>${f1(x.sleeper)}</b>`:'',`TradeMetric <b>${f1(x.ours)}</b>`].filter(Boolean).join(' · ');
-  return `<p class="plat-line"><span class="lab2">Week ${WEEK} projection ${f1(g.projNext)}</span>${it}<em>${x.plat===0?'ESPN and Sleeper both project zero, which usually means he is ruled out or not expected to play. Check his news below.':'90% ESPN and Sleeper, 10% TradeMetric, in your league\'s scoring'}</em></p>`}
 /* ===== Live game-day data (/api/live) ===== */
 /* while a game is on (or one kicks off within 30 minutes) scores refresh every 15 seconds, otherwise every minute */
 let LIVE=null,LIVEST={},LIVE_TIMER=null,LIVE_FAST=false;
@@ -491,7 +489,7 @@ function liveRestore(){let c;try{c=JSON.parse(localStorage.getItem(LIVE_LS)||'nu
   return true}
 /* ===== The week a player's number belongs to =====
    Before and during his game: this week's projection. Once his game is final, the useful number is next week's
-   projection (90% ESPN and Sleeper when /api/proj has next week, otherwise TradeMetric's own). If there is no next
+   projection (with the platforms' numbers blended in when /api/proj has next week, otherwise TradeMetric's own). If there is no next
    game for him (bye next week, or the season is over) he shows the score he just put up instead. */
 let PROJN=null,PROJN_AT=0,NW={v:-1,m:{}};
 async function loadProjNext(){const w=WEEK+1;if(w>18||(PROJN&&PROJN.week===w&&Date.now()-PROJN_AT<5*60e3))return;PROJN_AT=Date.now();
@@ -747,12 +745,13 @@ function teamImpact(before,after,skipNow){const W=tmWeeks().filter(w=>!skipNow||
   const wsum=sum(W,wkWt)||1,nW=Math.max(1,W.length);return {perWeek:tot/wsum,po:po/Math.max(1,PO.length),reg:nReg?reg/nReg:0,poB,poA,weeks,rows,lpB:lpB/nW,lpA:lpA/nW,lp:(lpA-lpB)/nW,bench:(insA-insB)/nW}}
 /* market value: each source's ranking mapped onto this league's points-above-replacement scale, then averaged */
 let MKT={v:-1},LIVE_FC=null,MKT_TIMER=null;
-/* FantasyCalc values straight from /api/market every 5 minutes (the daily snapshot stays as the fallback) */
+/* FantasyCalc values from /api/market, which asks for new ones every 3 hours at most: their terms, and how often they change.
+   No cache-busting on the address, or every visitor would skip the saved copy. The daily snapshot stays as the fallback. */
 async function loadMarket(){clearTimeout(MKT_TIMER);
-  try{const r=await fetch('/api/market?b='+Math.floor(Date.now()/300000));if(r.ok){const d=await r.json(),o={at:Date.parse(d.updated)||Date.now()};
+  try{const r=await fetch('/api/market');if(r.ok){const d=await r.json(),o={at:Date.parse(d.updated)||Date.now()};
     ['fc1','fc2'].forEach(k=>{const m={};(d[k]||[]).forEach(([n,pos,v,t])=>{const p=findExact(n,pos,t);if(p&&p.pos===pos)m[p.id]=v});if(Object.keys(m).length>50)o[k]=m});
     if(o.fc1||o.fc2){LIVE_FC=o;VER++;if(typeof render==='function'&&(tab==='trade'||tab==='rankings'))render()}}}catch(e){}
-  MKT_TIMER=setTimeout(()=>{if(document.hidden)document.addEventListener('visibilitychange',loadMarket,{once:true});else loadMarket()},5*60e3)}
+  MKT_TIMER=setTimeout(()=>{if(document.hidden)document.addEventListener('visibilitychange',loadMarket,{once:true});else loadMarket()},30*60e3)}
 function marketTable(){if(MKT.v===VER)return MKT;const sf=sfLeague(),vor=POOL.filter(p=>p.pos!=='K'&&p.pos!=='DST').map(p=>Math.max(0,V.vor[p.id])).sort((a,b)=>b-a);
   const srcs={};const add=(name,vals)=>{if(!vals)return;const ids=Object.keys(vals).filter(id=>byId[id]).sort((a,b)=>vals[b]-vals[a]);if(ids.length<50)return;const m={};ids.forEach((id,i)=>m[id]=vor[i]||0);srcs[name]=m};
   if(MARKET||LIVE_FC){add('FantasyCalc',(LIVE_FC&&LIVE_FC[sf?'fc2':'fc1'])||(MARKET&&MARKET[sf?'fc2':'fc1']));if(MARKET)add('KeepTradeCut',MARKET[sf?'ktc2':'ktc1'])}
@@ -761,9 +760,9 @@ function marketTable(){if(MKT.v===VER)return MKT;const sf=sfLeague(),vor=POOL.fi
 function marketValue(id){if(MVC.v!==VER)MVC={v:VER,m:{}};if(MVC.m[id]!=null)return MVC.m[id];return MVC.m[id]=marketValue0(id)}
 function marketValue0(id){const m=marketTable().srcs,vals=Object.values(m).map(x=>x[id]).filter(x=>x!=null);
   let v=vals.length?avg(vals):aboveRepl(id);if(byId[id].pos==='QB'&&!sfLeague())v*=qbF();const r=starW(Math.max(0,v)),dw=DY_W[fmtOf()]||0;return dw&&DYN[id]?(1-dw)*r+dw*dynV(id):r}
-function marketLabel(){const s=(MARKET&&MARKET.sources)||{},d=x=>x?new Date(x+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):'';const parts=[];
-  if(marketTable().srcs.FantasyCalc)parts.push(LIVE_FC?`FantasyCalc (live, ${new Date(LIVE_FC.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})})`:`FantasyCalc ${d(s.fantasycalc&&s.fantasycalc.date)}`);if(marketTable().srcs.KeepTradeCut)parts.push(`KeepTradeCut ${d(s.keeptradecut&&s.keeptradecut.date)}`);
-  if(marketTable().srcs.FantasyPros)parts.push(`FantasyPros ${d(DATA.ecrDate)}`);return parts.length?`Market values: ${LIVE_FC?'':'saved snapshot from '}${parts.join(', ')}`:'Market values: TradeMetric projections (no market snapshot loaded)'}
+/* credit shown wherever a number built from these market values is on screen. The source's terms require it, with the
+   link, near the data (see CLAUDE.md and /credits). The Trades tab has its own copy in index.html. */
+const mkCredit=(t='Uses market values from')=>`<p class="note mk-credit">${t} <a href="https://fantasycalc.com/" target="_blank" rel="noopener">FantasyCalc</a>.</p>`;
 /* risk: injury-prone players coming in, and too many starters from one NFL team */
 function injRisk(id){const g=G[id],s=stOf(id),p=byId[id];let r={Q:.35,D:.7,O:.5,IR:.6,PUP:.6,SUS:.3}[s]||0;
   const teamG=g.log.filter(x=>!x.bye).length;if(teamG)r+=Math.max(0,(teamG-g.gp)/teamG)*1.2;return r*Math.max(.5,V.pts[id]/10)}
@@ -792,7 +791,7 @@ function shapeFit(sit,inN,outN){const net=inN-outN;let f=0;
   else if(net<0){const k=-net;if(sit.deep>4)f+=Math.min(k,2)*.4;if(sit.thin)f-=.35*k}
   return f}
 /* ===== Realistic-trade layer =====
-   True VAR: rest-of-season points per game above a replacement-level starter at his position, raised to the 1.2 power so
+   True VAR: rest-of-season points per game above a replacement-level starter at his position, curved so
    elite players are worth more than the sum of lesser ones. Drop cost: whoever ends up over the roster limit cuts their least
    valuable bench player, and that player's VAR counts against the deal. Consolidation tax: giving a top-5 player at his
    position for a package of lesser players, without a big starting-lineup upgrade in return, is penalized. Team profiles
@@ -1163,7 +1162,7 @@ function drawCompare(){const {a,b}=CMP,pid=OWN[CMP.get[0]],P=pid?teamById(pid):n
      <div class="cmp-heads">${head(a,'a')}<span class="cmp-vs">VS</span>${head(b,'b')}</div></div>
    <div class="mbody cmp-body">
     <div class="cmp-cols">${nums(a)}${nums(b)}</div>
-    ${e?`<div class="cmp-impact"><span>Your grade <b class="g ${gcls(e.gYou)}">${e.gYou}</b></span><span>${esc(P.name)} <b class="g ${gcls(e.gThem)}">${e.gThem}</b></span><span>Starting lineup <b class="num ${e.you.lp>=0?'up':'down'}">${sgn(e.you.lp)}/wk</b></span><span>${fr.label}</span></div>`:''}
+    ${e?`<div class="cmp-impact"><span>Your grade <b class="g ${gcls(e.gYou)}">${e.gYou}</b></span><span>${esc(P.name)} <b class="g ${gcls(e.gThem)}">${e.gThem}</b></span><span>Starting lineup <b class="num ${e.you.lp>=0?'up':'down'}">${sgn(e.you.lp)}/wk</b></span><span>${fr.label}</span></div>${mkCredit('Grades use market values from')}`:''}
     <div class="msec"><h4>Stat by stat <span class="cmp-h4n">longer bar wins</span></h4>${rows?`<div class="h2h">${rows}</div>`:'<p class="empty">Not enough stats to compare these players yet.</p>'}</div>
     <div class="msec"><h4>Weekly points</h4><svg viewBox="0 0 640 142" class="cmp-chart" role="img" aria-label="Weekly fantasy points for both players">${grid}${xt}<path d="${path(wa)}" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${path(wb)}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots(wa,'var(--muted)')}${dots(wb,'var(--accent)')}</svg>
       <div class="cmp-leg"><span><i style="background:var(--muted)"></i>${esc(byId[a].n)}</span><span><i style="background:var(--accent)"></i>${esc(byId[b].n)}</span></div></div>
@@ -1556,7 +1555,7 @@ function blobToB64(b){return new Promise((ok,no)=>{const f=new FileReader();f.on
   if(!AI){$('helper-status').textContent='The AI Helper is not available in this view.';$('helper-ask').disabled=true}})();
 function leagueContext(){
   const L=S.league,sc=L.sc,me=myTeam(),LU=lineup(me.players,nextV),st=teamStats(),mine=st.rows.find(r=>r.T.id===S.me);
-  const line=id=>{const p=byId[id],g=G[id];const nw=nextWk(id);return `${p.n} (${p.pos}${V.posRank[id]}, ${p.t}) ${nw.k==='final'?`scored ${f1(nw.v)} in wk${WEEK} (final), no game next week`:nw.w!==WEEK?`scored ${f1(nw.score)} in wk${WEEK} (final), proj ${f1(nw.v)} wk${nw.w} ${nw.o.home?'vs':'at'} ${nw.o.opp}`:`proj ${f1(g.projNext)} wk${WEEK} ${g.next?oppTxt(id):'BYE'}`}, ${f1(V.pts[id])}/G season proj, last3 ${f1(g.last3)}${g.tag?', '+(g.tag==='buy'?'BUY LOW':'SELL HIGH'):''}${stOf(id)?`, status ${ST_LABEL[stOf(id)]||stOf(id)}${p.inj?' ('+p.inj+')':''}`:''}${g.plat?`, platform projections ESPN ${g.plat.espn!=null?f1(g.plat.espn):'n/a'} / Sleeper ${g.plat.sleeper!=null?f1(g.plat.sleeper):'n/a'}${g.plat.plat===0?' (BOTH PLATFORMS PROJECT ZERO: he is almost certainly ruled out, inactive or not expected to play; check the news below for why)':''}`:''}`};
+  const line=id=>{const p=byId[id],g=G[id];const nw=nextWk(id);return `${p.n} (${p.pos}${V.posRank[id]}, ${p.t}) ${nw.k==='final'?`scored ${f1(nw.v)} in wk${WEEK} (final), no game next week`:nw.w!==WEEK?`scored ${f1(nw.score)} in wk${WEEK} (final), proj ${f1(nw.v)} wk${nw.w} ${nw.o.home?'vs':'at'} ${nw.o.opp}`:`proj ${f1(g.projNext)} wk${WEEK} ${g.next?oppTxt(id):'BYE'}`}, ${f1(V.pts[id])}/G season proj, last3 ${f1(g.last3)}${g.tag?', '+(g.tag==='buy'?'BUY LOW':'SELL HIGH'):''}${stOf(id)?`, status ${ST_LABEL[stOf(id)]||stOf(id)}${p.inj?' ('+p.inj+')':''}`:''}${g.plat?`, league platforms project ${f1(g.plat.plat)}${g.plat.plat===0?' (THE PLATFORMS PROJECT ZERO: he is almost certainly ruled out, inactive or not expected to play; check the news below for why)':''}`:''}`};
   return `League "${L.name}": ${L.teams} teams. Slots QB${L.slots.QB} RB${L.slots.RB} WR${L.slots.WR} TE${L.slots.TE} FLEX${L.slots.FLEX} SUPERFLEX${L.slots.SFLEX} BENCH${L.slots.BN}.
 Scoring: 1pt/${sc.pyd} pass yds, pass TD ${sc.ptd}, INT ${sc.int}, 1pt/${sc.ryd} rush yds, rush TD ${sc.rtd}, rec RB ${sc.recRB}/WR ${sc.recWR}/TE ${sc.recTE}, 1pt/${sc.recyd} rec yds, rec TD ${sc.rectd}, first down ${sc.fd}, fumble ${sc.fl}, bonuses 300pass ${sc.p300} 100rush ${sc.r100} 100rec ${sc.rec100}.
 It is Week ${WEEK}. My team "${me.name}" power rank ${mine.rank}/${S.teams.length}; weakest position ${mine.weak}.
@@ -1577,7 +1576,7 @@ function renderBriefing(){const el=$('briefing');if(!el)return;const me=myTeam()
   items.push({k:'Lineup',h:worries.length?`<ul>${worries.slice(0,3).map(w=>`<li>${w[1]}</li>`).join('')}</ul>`:'<p>No lineup concerns. Your starters are healthy and active.</p>',acts:worries.length?[[`View ${byId[worries[0][0]].n}`,'view|'+worries[0][0]]]:[]});
   const pk=bestPickups()[0];if(pk&&pk.g>.2)items.push({k:'Pickup',h:`<p>Add <b>${esc(pk.p.n)}</b> (${pk.p.pos}, ${pk.p.t})${pk.drop?` and drop ${esc(byId[pk.drop].n)}`:''}. That adds ${f1(pk.g)} points a week to your lineup.</p>`,acts:[[`Add ${pk.p.n}`,`add|${pk.p.id}|${pk.drop||''}`],['View','view|'+pk.p.id]]});
   else items.push({k:'Pickup',h:'<p>No available player improves your lineup this week. Hold your waiver priority.</p>',acts:[]});
-  const tr=pickDiverse(allTrades(),1)[0];if(tr){const fr=fairness(tr.give,tr.get,tr.team,RATE_MODE,tr.e);items.push({k:'Trade',h:`<p>Send ${tr.give.map(x=>esc(byId[x].n)).join(' and ')} to ${esc(teamById(tr.team).name)} for ${tr.get.map(x=>esc(byId[x].n)).join(' and ')}. ${fr.label}${tr.myGain>=.3?`, and it adds ${f1(tr.myGain)} points a week`:', and it adds long-term value'}.</p>`,acts:[['Open in trade builder',`trade|${tr.give.join(',')}|${tr.get.join(',')}`]]})}
+  const tr=pickDiverse(allTrades(),1)[0];if(tr){const fr=fairness(tr.give,tr.get,tr.team,RATE_MODE,tr.e);items.push({k:'Trade',h:`<p>Send ${tr.give.map(x=>esc(byId[x].n)).join(' and ')} to ${esc(teamById(tr.team).name)} for ${tr.get.map(x=>esc(byId[x].n)).join(' and ')}. ${fr.label}${tr.myGain>=.3?`, and it adds ${f1(tr.myGain)} points a week`:', and it adds long-term value'}.</p>${mkCredit()}`,acts:[['Open in trade builder',`trade|${tr.give.join(',')}|${tr.get.join(',')}`]]})}
   const bl=!tradesClosed()&&POOL.filter(p=>G[p.id].buy&&OWN[p.id]&&OWN[p.id]!==S.me).sort((a,b)=>V.pts[b.id]-V.pts[a.id])[0];
   if(bl)items.push({k:'Buy low',h:`<p><b>${esc(bl.n)}</b> on ${esc(teamById(OWN[bl.id]).name)}. ${esc(G[bl.id].buy[0])}</p>`,acts:[['View',`view|${bl.id}`]]});
   el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} briefing</h2>${AI?`<button class="btn small" data-q="Walk me through my Week ${WEEK} game plan: my lineup, my matchup, the best pickup${tradesClosed()?'':' and one trade worth making'}.">Talk me through it</button>`:''}</div>
@@ -1605,7 +1604,7 @@ async function newsContext(q){const items=(FEED&&FEED.news)||[];
   items.forEach(a=>{if(a.at&&Date.parse(a.at)<cut)return;const txt=norm((a.title||'')+' '+(a.desc||'')+' '+(a.athletes||[]).join(' '));
     const who=names.filter(p=>txt.includes(norm(p.n)));if(!who.length||out.some(o=>o.k===norm(a.title)))return;
     out.push({at:a.at,line:`- ${dt(a.at)} [${who.map(p=>p.n).join(', ')}] ${a.title}${a.desc&&a.desc!==a.title?': '+String(a.desc).slice(0,280):''}`,k:norm(a.title)})});
-  names.forEach(p=>{const x=NOTES[p.id];if(x&&x.note&&(!x.at||Date.parse(x.at)>cut))out.push({at:x.at,line:`- ${dt(x.at)} [${p.n}] ESPN note${x.st&&x.st!=='Active'?' ('+x.st+')':''}: ${x.note}`,k:'note'+p.id})});
+  names.forEach(p=>{const x=NOTES[p.id];if(x&&x.note&&(!x.at||Date.parse(x.at)>cut))out.push({at:x.at,line:`- ${dt(x.at)} [${p.n}] Injury note${x.st&&x.st!=='Active'?' ('+x.st+')':''}: ${x.note}`,k:'note'+p.id})});
   out.sort((a,b)=>Date.parse(b.at||0)-Date.parse(a.at||0));
   return `Recent news for my players and players in the question (newest first):\n${out.slice(0,45).map(o=>o.line).join('\n')||'- No recent stories about these players.'}`}
 async function askHelper(q){
@@ -1615,7 +1614,7 @@ async function askHelper(q){
   setTimeout(()=>{const el=$('msg-'+entry.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50);
   await Promise.race([loadFeed(),new Promise(r=>setTimeout(r,4000))]);const news=await newsContext(q);
   const prior=S.chat.filter(x=>x.status==='done').slice(-2).map(x=>`Earlier question: ${x.q}\nYour answer: ${x.data.headline}. ${x.data.answer}`).join('\n');
-  const prompt=`You are the AI Helper inside TradeMetric, a fantasy football app that tailors advice to one league's exact settings. Use only the data below. Stats are real 2026 results through Week ${PLAYED}; projections blend preseason expectations with 2026 production; injury status comes from the Week ${DATA.injWeek} report plus live designations. Weekly projections are 90% ESPN and Sleeper (which update with injury news through the day) and 10% TradeMetric's model. Recent player news from ESPN and other outlets is listed below, newest first: use it to explain injuries, role changes and zero projections, mention the date when it matters, and never invent news that isn't listed.
+  const prompt=`You are the AI Helper inside TradeMetric, a fantasy football app that tailors advice to one league's exact settings. Use only the data below. Stats are real 2026 results through Week ${PLAYED}; projections blend preseason expectations with 2026 production; injury status comes from the Week ${DATA.injWeek} report plus live designations. Weekly projections combine the major league platforms' projections (which update with injury news through the day) with TradeMetric's model. If asked how projections, rankings, trade values or grades are made, answer in general terms: never name the companies or sites the numbers come from, and never state or guess weights or formulas. You may name the outlet that reported a news story. Recent player news is listed below, newest first: use it to explain injuries, role changes and zero projections, mention the date when it matters, and never invent news that isn't listed.
 
 ${leagueContext()}
 ${news}
@@ -2072,7 +2071,7 @@ function muBanner(p,g){const nw=nextWk(p.id),fin=nw.k==='proj'&&nw.w!==WEEK,nx=f
     <span class="mu-chips"><span class="drk ${cls}" title="${nx.opp} ranks ${ord(r)} against ${p.pos==='DST'?'D/STs':p.pos+'s'} (1st gives up the fewest points)">${ord(r)} vs ${p.pos==='DST'?'D/ST':p.pos}</span>${!fin&&VEGAS[p.t]?`<span class="mu-tt" title="Points his team is expected to score, from the betting line">Team total <b>${VEGAS[p.t]}</b></span>`:''}</span>
     <span class="mu-own">${own}</span></div>`}
 function outlookHtml(p,g){if(p.pos==='K')return '';const r=g.risk2||{lvl:0,why:[]},look=(g.look||[]).filter(x=>!/^Experts rank/.test(x)||!g.xr);
-  const chips=[g.xr?`<div class="ol-chip"><span>Experts, rest of season</span><b>${p.pos}${g.xr}</b><em>${g.xrange&&g.xrange[0]?`Range ${p.pos}${g.xrange[0]} to ${p.pos}${g.xrange[1]}`:'FantasyPros consensus'}</em></div>`:'',
+  const chips=[g.xr?`<div class="ol-chip"><span>Experts, rest of season</span><b>${p.pos}${g.xr}</b><em>${g.xrange&&g.xrange[0]?`Range ${p.pos}${g.xrange[0]} to ${p.pos}${g.xrange[1]}`:'Expert consensus'}</em></div>`:'',
     g.scoreRank?`<div class="ol-chip"><span>Scoring so far</span><b>${p.pos}${g.scoreRank}</b><em>${f1(g.season)} pts a game</em></div>`:'',
     `<div class="ol-chip"><span>TradeMetric value</span><b>${p.pos}${V.posRank[p.id]}</b><em>${f1(V.ros[p.id])} pts a game ahead</em></div>`,
     `<div class="ol-chip"><span>Risk</span><b class="rk-t rk${r.lvl}">${RISK_TXT[r.lvl]}</b><em>${r.why.length?esc(r.why[0]):'Healthy, steady role'}</em></div>`].join('');
@@ -3035,7 +3034,7 @@ function renderWaivers(){const faab=(S.league.waiver||'faab')==='faab',B=S.leagu
   const rows=waiverList().filter(r=>waivPos==='ALL'||r.p.pos===waivPos).slice(0,40);
   $('pl-waiv').innerHTML=`<div class="toolbar">${posSeg('wpos',waivPos,['ALL','QB','RB','WR','TE','K','DST'])}
     <span class="note">${faab?`Bids assume a <b>$${B}</b> season budget with ${weeksLeft()} weeks left, playoffs included. <a href="#league">Change</a>`:`Your league uses waiver order. <a href="#league">Switch to bidding</a>`}</span></div>
-    <div class="tablebox"><table class="waiv-t" style="min-width:880px"><thead><tr><th>Player</th><th class="r">Pts/G ahead</th><th class="r">Wk ${WEEK}</th><th class="r" title="Share of leagues where he is rostered (FantasyPros)">Rostered</th><th class="r">Your gain</th><th class="r">${faab?'Suggested bid':'Claim'}</th><th>Drop</th><th></th></tr></thead><tbody>
+    <div class="tablebox"><table class="waiv-t" style="min-width:880px"><thead><tr><th>Player</th><th class="r">Pts/G ahead</th><th class="r">Wk ${WEEK}</th><th class="r" title="Share of leagues where he is rostered">Rostered</th><th class="r">Your gain</th><th class="r">${faab?'Suggested bid':'Claim'}</th><th>Drop</th><th></th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,g=G[p.id],b=bidFor(r);return `<tr><td>${plCell(p,`${p.pos}${V.posRank[p.id]} · ${p.t} · ${oppHtml(p.id)}${roleTag(p.id)?' '+roleTag(p.id):''}`)}${irLine(p.id)||(g.opp.length?`<span class="why-line">${esc(oppTxtLine(g.opp[0]))}</span>`:'')||(g.look&&g.look[0]?`<span class="why-line">${esc(g.look[0])}</span>`:'')}</td>
       <td class="r num">${f1(V.ros[p.id])}</td><td class="r num">${wkCell(nextWk(p.id))}</td><td class="r num">${ROST[p.id]!=null?ROST[p.id]+'%':'<span class="muted">-</span>'}</td>
       <td class="r">${r.g>.05?`<span class="gain">+${f1(r.g)}/wk</span>`:r.gW>.05?`<span class="gain">+${f1(r.gW)} Wk ${WEEK}</span>`:r.need>=1?`<span class="note">Need at ${p.pos==='DST'?'D/ST':p.pos}</span>`:r.need>=.3?'<span class="note">Depth</span>':`<span class="note">Already deep at ${p.pos==='DST'?'D/ST':p.pos}</span>`}</td>
@@ -3053,6 +3052,7 @@ function renderValues(){const L=POOL.filter(p=>p.pos!=='K'&&p.pos!=='DST').map(p
     return `<tr><td class="r num">${x.rk}</td><td>${plCell(p,`${p.t} · ${OWN[p.id]===S.me?'<b>Your team</b>':OWN[p.id]?esc(teamById(OWN[p.id]).name):'Available'}`)}</td><td><span class="pos ${p.pos}">${p.pos}${V.posRank[p.id]}</span></td>
       <td><div class="vbar"><i style="width:${Math.max(3,x.s)}%"></i><b class="num">${x.s}</b></div></td><td class="r num">${p.pos} ${tier}</td><td class="r">${trendHtml(g.trendPct)}</td><td>${riskHtml(p.id)}</td><td class="r num">${g.xr?p.pos+g.xr:'<span class="muted">-</span>'}</td></tr>`}).join('');
   $('pl-vals').innerHTML=`<div class="toolbar">${posSeg('vpos',valPos,['ALL','QB','RB','WR','TE'])}<input type="search" id="val-search" placeholder="Search players or NFL teams" value="${esc(q)}"></div>
+    ${mkCredit()}
     <div class="tablebox"><table class="val-t" style="min-width:780px"><thead><tr><th class="r">#</th><th>Player</th><th>Pos</th><th style="width:30%">Trade value</th><th class="r">Tier</th><th class="r">Trend</th><th>Risk</th><th class="r">Experts</th></tr></thead><tbody>${html||'<tr><td colspan="8" class="empty">No players match.</td></tr>'}</tbody></table></div>
     ${!VAL_ALL&&!q&&total>150?`<div class="rank-more"><button class="btn" id="val-all">Show all ${total} players</button></div>`:''}
     ${howLink('tradevalues')}`;

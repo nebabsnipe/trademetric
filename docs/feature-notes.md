@@ -108,3 +108,9 @@ When the last game of the week ends (normally Monday night), the site keeps show
 - **After Week 18** the site stays on Week 18 (`scripts/update_data.py` and `js/app.js`).
 - **Leagues without platform data** no longer crash once the NFL has played more weeks than the made-up schedule has.
 - **When merging into `offseason-main`:** `js/offnews.js` must pass `sg` along if it asks for summaries, and `js/playoffs.js` must load before `js/app.js`.
+
+## Data sources and credits (2026-12-23)
+- **Credits page:** `/credits` (`credits.html`, linked in the footer) names only the sources whose terms ask for a credit: the NFL stats (CC BY 4.0), the expected points data (CC BY-SA 4.0) and the live market values. Read a source's terms before adding one or removing a credit.
+- **Market value credit:** its terms ask for the name and a link near the numbers on every page that shows the values or anything built from them, with at least one link outside sign-in and in the page's own HTML. It sits on the Trades tab (`index.html`), and on Trade values, Compare players and the weekly briefing's trade (`mkCredit` in `js/app.js`). Anything new that shows trade values or grades needs it too.
+- **Market value refresh:** once every 3 hours at most, also from the terms. `/api/market` keeps one copy in the shared store (`market:fc1`, `market:fc2`) and a server has to claim the refresh there first, so two can't ask at once. If the store is down, or there isn't one (previews), it answers with an error and the page uses the daily copy. The daily job (`scripts/market.py`) copies what `/api/market` returns and never asks the source itself.
+- **Help and the AI Helper** describe how numbers are made in general terms only: no source names, no weights, no cutoffs.

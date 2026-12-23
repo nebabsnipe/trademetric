@@ -31,21 +31,20 @@ for k in ('fc1', 'fc2', 'ktc1', 'ktc2'):
     out[k] = prev.get(k, {})
 today = datetime.date.today().isoformat()
 
-# FantasyCalc: public redraft values (1-QB and superflex)
-for key, qbs in (('fc1', 1), ('fc2', 2)):
-    try:
-        rows = get(f'https://api.fantasycalc.com/values/current?isDynasty=false&numQbs={qbs}&numTeams=12&ppr=1')
+# FantasyCalc redraft values (1-QB and superflex), taken from the site's own /api/market. Their terms allow one refresh
+# every 3 hours, and that route is what keeps to it, so this job never asks them directly.
+try:
+    live = get('https://www.trademetric.app/api/market')
+    for key in ('fc1', 'fc2'):
         vals = {}
-        for r in rows:
-            pl = r.get('player') or {}
-            i = pid(pl.get('name'), pl.get('position'))
-            v = r.get('redraftValue') or r.get('value')
+        for name, pos, v, *_ in live.get(key) or []:
+            i = pid(name, pos)
             if i and v: vals[i] = round(float(v), 1)
         if len(vals) > 50:
-            out[key] = vals; out['sources']['fantasycalc'] = {'date': today, 'players': len(vals)}
+            out[key] = vals; out['sources']['fantasycalc'] = {'date': str(live.get('updated') or today)[:10], 'players': len(vals)}
         print(key, len(vals), file=sys.stderr)
-    except Exception as e:
-        print('fantasycalc', qbs, 'failed', e, file=sys.stderr)
+except Exception as e:
+    print('fantasycalc failed', e, file=sys.stderr)
 
 # KeepTradeCut redraft rankings (values embedded in the rankings page)
 try:

@@ -9,6 +9,7 @@ Fantasy football trades, rankings and lineup advice built on your league's exact
 | File | What it is |
 | --- | --- |
 | `index.html` | Page layout: the top bar, tabs and every section |
+| `credits.html`, `privacy.html` | The Data credits page (sources whose terms ask for a credit) and the privacy policy |
 | `css/styles.css` | All colors, fonts and spacing. Colors are variables at the top (`--accent` is the orange) |
 | `js/app.js` | Everything the site does: scoring, projections, the Trade Score, Season Sim, rankings, imports |
 | `js/news.js` | The News tab, big-play banners and per-league notification switches. Trigger rules (yardage, touchdowns, big games, crunch-time swings, clinchers) are in `TMN_R` at the top |
@@ -60,7 +61,7 @@ Every change pushed to the `main` branch goes live automatically in about a minu
 
 ## Trade model (redraft)
 
-1. **Player value:** rest-of-season points per game x chance he plays each week (injury status; IR/PUP/suspended = 0 until an estimated return week) x matchup; fantasy playoff weeks count 1.75x.
+1. **Player value:** rest-of-season points per game x chance he plays each week (injury status; IR/PUP/suspended = 0 until an estimated return week) x matchup; fantasy playoff weeks count extra.
 2. **Team impact:** week-by-week change in the best starting lineup + bench insurance + best free agent for a freed roster spot.
 3. **Would they accept:** market value (FantasyCalc, KeepTradeCut, FantasyPros snapshot) + their lineup change + need bonus.
 4. **Final score:** Season Sim playoff/title odds change + Weeks 15-17 points, weighted by team mode, minus injury and stacking risk. Grades A+ to F for both sides.

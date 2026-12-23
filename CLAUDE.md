@@ -26,8 +26,8 @@ TradeMetric (trademetric.app) is a paid fantasy football trade analyzer. Hosted 
 Longer plans and build notes are in `docs/`: offseason mode, season recap, trade visuals, advanced stats, accounts, account sync, push notifications, emails, and a running feature-notes list. Read the relevant one before working on that area, and update it when something ships or a decision changes.
 
 ## Hard rules — never break these
-- **Never name other fantasy sites or data sources** anywhere on the site.
-- **Never show the TM Score weights or formula** anywhere on the site.
+- **Never name other fantasy sites or data sources** anywhere on the site. Exceptions the owner approved (2026-12-23): Sleeper and ESPN as league platforms, the outlet name on a news story or video, and credits a source's terms require. Those go on `/credits` (`credits.html`), plus the market value credit next to trade values, grades and ideas (`mkCredit` in `js/app.js`, `.mk-credit` in `index.html`). Don't remove a credit without checking the source's terms.
+- **Never show the TM Score weights or formula** anywhere on the site. This covers every blend percentage and grading cutoff, in-season ones too (projections, player values, trade values, trade grades). Numbers people need to use the site are fine, like when a lineup alert fires.
 - **Never show a 100% chance to win** unless the user is truly 100% to win.
 - **Every trade must be verified as real** before it is shown as a trade alert (we once showed a false "Brock Bowers traded to the Raiders" alert).
 - **Redraft only** for now. No dynasty features yet.
