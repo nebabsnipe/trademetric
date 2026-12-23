@@ -14,6 +14,14 @@ TradeMetric (trademetric.app) is a paid fantasy football trade analyzer. Hosted 
 - Pushing to `main` deploys to www.trademetric.app in about a minute. Only push to main when the owner says to.
 - The owner isn't a programmer: explain changes in plain words, not code terms.
 
+## Codex second opinion
+- Before telling the owner that a change to **payments, sign-in, trade values, alerts or emails** is finished, run a Codex review of it, fix the real problems, and tell the owner in plain words what it found.
+- Not committed yet: `codex review --uncommitted`. Committed on a branch: `codex review --base origin/main` (use `origin/offseason-main` for offseason work). Check `codex review --help` if an option is refused.
+- If you fail to fix the same bug twice, hand it to Codex (`/codex:rescue`, or `codex exec` if the plugin isn't there).
+- Skip Codex for small text or style changes.
+- If Codex isn't installed or signed in, say the review didn't happen. Never skip it silently.
+- Leave the Codex review gate off.
+
 ## Feature plans and history
 Longer plans and build notes are in `docs/`: offseason mode, season recap, trade visuals, advanced stats, accounts, account sync, push notifications, emails, and a running feature-notes list. Read the relevant one before working on that area, and update it when something ships or a decision changes.
 
@@ -28,7 +36,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 
 ## Branches & deploys
 - `main` = live site.
-- Offseason mode work goes on the `offseason-mode` branch (Vercel preview), **not** main. It was built as a copy of the real site's code and gets merged in later.
+- Offseason mode work goes on the `offseason-main` branch (Vercel preview), **not** main. It was built as a copy of the real site's code and gets merged in later.
 
 ## Data & accounts
 - User data (news history, alerts, league data) is saved **on the server, not in the browser**, so every device gets the same state. The site should work for every user exactly as it does on the owner's machine.
@@ -41,7 +49,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 - Offseason is the default/baseline state. Connecting an active league unlocks the in-season trade analyzer and live updates.
 - After a league's season ends, accounts auto-switch to offseason mode (owner said about a week; `docs/offseason-mode-plan.md` says 10 days). A season recap ("wrapped") event happens when leagues end.
 - The top nav shows all premium tabs; clicking one requires sign-in.
-- Offseason TM Score blends expert consensus, ADP and the TradeMetric opportunity score. The weights live in `TMO_W` in `js/offseason.js` (on the `offseason-mode` branch). **Never write the weights on the site or in docs** — this repo is public.
+- Offseason TM Score blends expert consensus, ADP and the TradeMetric opportunity score. The weights live in `TMO_W` in `js/offseason.js` (on the `offseason-main` branch). **Never write the weights on the site or in docs** — this repo is public.
 - The ranking model should also factor in reports (team usage talk, likely backfield additions, etc.), not just stats.
 - Rankings player breakdown: trimmed (no depth chart or extra lines), plus a short per-player "TradeMetric take". Leave the rankings table itself as is.
 
@@ -53,7 +61,7 @@ Longer plans and build notes are in `docs/`: offseason mode, season recap, trade
 - No "Week X · stats through Week Y" line at the top. "Load sample league" is removed entirely.
 - "Weakest spot" must never pick DEF or K.
 - Matchup position comparison: show a "peek" (first few slots, then a fade and a "see all positions" link).
-- Lineup alerts only for obvious mismatches: an empty slot, or a bench player projected **at least 5 points more** than the starter.
+- Lineup alerts: an empty slot, or a bench player projected above the starter. **0.7 to 2.3 points more** = a "consider changing" alert. **More than 2.3 points** = a bigger phone notification. Under 0.7 = no alert. (Replaces the old 5-point rule.)
 - Injury opportunities: only backups projected over about 7 pts/game with the extra work; can include players to trade for.
 
 ## Trades tab
