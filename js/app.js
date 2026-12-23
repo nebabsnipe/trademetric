@@ -1549,7 +1549,7 @@ const ServerAI={
     return j.data},
   async limits(){return {images:true}}};
 /* why the server didn't ask the AI, in plain words */
-const aiStop=e=>e.code==='signed_out'?'Your sign-in has run out. Reload the page and sign in again.':e.code==='daily_limit'?'You\'ve reached today\'s AI limit. Try again tomorrow.':'Too many AI requests at once. Try again in a little while.';
+const aiStop=e=>e.code==='signed_out'?'Your sign-in has run out. Reload the page and sign in again.':e.code==='daily_limit'?'Today\'s AI limit has been reached. Try again tomorrow.':'Too many AI requests at once. Try again in a little while.';
 function blobToB64(b){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>{const u=String(f.result);ok({media_type:b.type||'image/png',data:u.slice(u.indexOf(',')+1)})};f.onerror=no;f.readAsDataURL(b)})}
 (async()=>{
   try{const r=await fetch('/api/ai');if(r.ok&&(await r.json()).ok)AI=ServerAI}catch(e){}

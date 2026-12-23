@@ -116,5 +116,5 @@ When the last game of the week ends (normally Monday night), the site keeps show
 - A made-up player name gets plain headlines and never reaches the AI. Requests are capped at 40,000 characters and one screenshot.
 - News summaries (`?recap=1`) were already limited to stories the server found.
 - **The last safety net is the monthly spend limit on the AI account**, set in its console under Spend limits.
-- **When merging into `offseason-main`:** `api/take.js` calls the AI too and needs the same guard.
+- **When merging into `offseason-main`:** the player take there (`api/_take.js`) already asks for a sign-in, but it should count against the same daily limits (`aiSpend`).
 - Test: `node scripts/test-ai-guard.mjs`.
