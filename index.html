@@ -18,9 +18,9 @@ if(location.hostname==='trademetric-rho.vercel.app')location.replace('https://ww
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&family=Kanit:ital,wght@0,700;0,800;1,600;1,700;1,800&display=swap">
 <meta name="description" content="Fantasy football trades, rankings and lineup advice built on your league's exact settings.">
-<link rel="stylesheet" href="css/styles.css?v=55">
+<link rel="stylesheet" href="css/styles.css?v=56">
 <script src="js/telemetry.js?v=6"></script>
-<script src="js/plan.js?v=4"></script>
+<script src="js/plan.js?v=6"></script>
 <script src="js/playoffs.js?v=1"></script>
 </head>
 <body class="signed-out">
@@ -169,9 +169,6 @@ if(location.hostname==='trademetric-rho.vercel.app')location.replace('https://ww
     </div>
   </section>
 
-  <!-- HELPER -->
-
-
   <!-- WELCOME -->
 
   <!-- NEWS: big plays, injuries and results across every league (js/news.js) -->
@@ -204,7 +201,7 @@ if(location.hostname==='trademetric-rho.vercel.app')location.replace('https://ww
           <li><b>Rankings</b><span>Built for your scoring</span></li>
           <li><b>Waivers</b><span>Pickups with suggested bids</span></li>
           <li><b>League Sync</b><span>Sleeper and ESPN</span></li>
-          <li><b>AI Helper</b><span>Your weekly game plan</span></li>
+          <li><b>Alerts</b><span>Injuries and lineup warnings</span></li>
         </ul>
         <div class="auth-cta"><button type="button" class="auth-cta-btn" data-auth-mode="up">Create a free account</button></div>
       </aside>
@@ -321,31 +318,10 @@ if(location.hostname==='trademetric-rho.vercel.app')location.replace('https://ww
 <div class="scrim" id="scrim" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Player card"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-  <button class="ai-fab" id="ai-fab" type="button" aria-label="Open AI Helper" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z" fill="currentColor"/><path d="M19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z" fill="currentColor"/></svg><span>Ask AI</span></button>
-  <div class="ai-scrim" id="ai-scrim" hidden></div>
-  <aside class="ai-drawer" id="ai-drawer" aria-label="AI Helper" aria-hidden="true">
-    <div class="ai-head"><div><div class="kicker">AI Helper</div><h2><span class="wk-now">This week's</span> game plan</h2></div><button class="btn small ghost" id="ai-close" aria-label="Close AI Helper">✕</button></div>
-    <div class="ai-body" id="ai-body">
-      <details class="ai-brief" open><summary>Weekly briefing</summary><div class="card" id="briefing"></div></details>
-        <div class="quick" id="quick">
-          <button class="btn small" data-q="Who should I start this week? Point out any close calls.">Who should I start?</button>
-          <button class="btn small" data-q="Who is the best pickup for my team this week, and who should I drop?">Best pickup this week?</button>
-          <button class="btn small" data-trq data-q="Find me a fair trade with one team that makes my team better.">Find me a trade</button>
-          <button class="btn small" data-trq data-q="Which of my players should I sell high, and who should I target instead?">Who to sell?</button>
-          <button class="btn small" data-q="What is my biggest weakness and how do I fix it before the playoffs?">Fix my weakness</button>
-        </div>
-      <div class="answers" id="answers"></div>
-      <details class="ai-hist"><summary>Past questions</summary><div id="hist"></div><button class="btn small ghost" id="hist-clear" type="button">Clear history</button></details>
-    </div>
-    <div class="ai-foot">
-        <div class="ask-box"><textarea id="helper-q" rows="2" placeholder="Ask about your team, a player or a trade"></textarea><button class="btn accent" id="helper-ask">Ask</button></div>
-        <p class="note" id="helper-status" style="margin:0"></p>
-    </div>
-  </aside>
 <script>
 /* Load the stats snapshot, then start the app */
 fetch('data/nfl.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
-  window.NFL_DATA=d;const n=document.createElement('script');n.src='js/news.js?v=33';n.onload=n.onerror=()=>{const s=document.createElement('script');s.src='js/app.js?v=53';s.onload=()=>{const dl=document.createElement('script');dl.src='js/deadline.js?v=2';document.body.appendChild(dl);const m=document.createElement('script');m.src='js/mobile.js?v=4';document.body.appendChild(m);const q=document.createElement('script');q.src='js/polish.js?v=5';document.body.appendChild(q);const u=document.createElement('script');u.src='js/push.js?v=6';document.body.appendChild(u);const em=document.createElement('script');em.src='js/email.js?v=3';document.body.appendChild(em)};document.body.appendChild(s)};document.body.appendChild(n);
+  window.NFL_DATA=d;const n=document.createElement('script');n.src='js/news.js?v=33';n.onload=n.onerror=()=>{const s=document.createElement('script');s.src='js/app.js?v=55';s.onload=()=>{const dl=document.createElement('script');dl.src='js/deadline.js?v=2';document.body.appendChild(dl);const m=document.createElement('script');m.src='js/mobile.js?v=4';document.body.appendChild(m);const q=document.createElement('script');q.src='js/polish.js?v=5';document.body.appendChild(q);const u=document.createElement('script');u.src='js/push.js?v=6';document.body.appendChild(u);const em=document.createElement('script');em.src='js/email.js?v=3';document.body.appendChild(em)};document.body.appendChild(s)};document.body.appendChild(n);
 }).catch(()=>{document.body.insertAdjacentHTML('afterbegin','<p style="padding:20px;font-family:sans-serif">Could not load player data. Refresh to try again.</p>')});
 </script>
 </body>

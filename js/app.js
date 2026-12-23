@@ -967,7 +967,6 @@ const av=(p,cls='')=>`<span class="av jy ${cls}" title="${p.pos==='DST'?esc(p.t)
 const posTag=p=>`<span class="pos ${p.pos}">${p.pos}${V.posRank[p.id]}</span>`;
 const tagFull=id=>{const t=G[id]&&G[id].tag;return t?`<span class="tag ${t}">${t==='buy'?'Buy low':'Sell high'}</span>`:''};
 const tagHtml=(id,noBuy)=>{let t=G[id]&&G[id].tag;if(noBuy&&t==='buy')t=null;return stHtml(id)+(t?`<span class="badge ${t}" title="${t==='buy'?'Buy low':'Sell high'}">${t==='buy'?'BL':'SH'}</span>`:'')};
-const oppTxt=id=>{const n=G[id].next;return n?`${n.home?'vs':'at'} ${n.opp}`:'BYE'};
 function oppHtml(id){const n=G[id].next,p=byId[id];if(!n)return '<span class="tag bye">Bye</span>';const r=n.rank;
   return `${n.home?'vs':'at'} ${n.opp}<span class="drk ${r>=24?'easy':r<=8?'hard':''}" title="${n.opp} defense ranks ${ord(r)} against ${p.pos}s. 1st allows the fewest fantasy points, 32nd the most.">${ord(r)} v ${p.pos}</span>`}
 const TEAM_PAL=['#0FA3A3','#7B5CFF','#E0364F','#22A35A','#D14FA3','#D9A21B','#3A6FE0','#1BA7D6','#9A4FD1','#7BB21E','#EC6F8E','#5A6E96','#B0713F','#4B45C8','#8C9430'];
@@ -1001,7 +1000,7 @@ const bump=()=>{save();recompute();render()};
 function makeTeams(n){const t=[{id:'t1',name:'Your Team',players:[]}];for(let i=1;i<n;i++)t.push({id:'t'+(i+1),name:TEAM_NAMES[i-1]||'Team '+(i+1),players:[]});return t}
 /* No league yet: an empty league shell. S.noLeague stays set until a league is imported or built by hand,
    and the league tabs show the import prompt (Welcome) until then. Nothing is saved to S.leagues for it. */
-function blankState(){return {league:{name:'My League',teams:12,sc:{...PRESETS.sf.sc},slots:{...PRESETS.sf.slots}},teams:makeTeams(12),me:'t1',log:[],custom:null,onboarded:false,noLeague:true,chat:[]}}
+function blankState(){return {league:{name:'My League',teams:12,sc:{...PRESETS.sf.sc},slots:{...PRESETS.sf.slots}},teams:makeTeams(12),me:'t1',log:[],custom:null,onboarded:false,noLeague:true}}
 function blankLeague(){const b=blankState();['league','teams','me','log','noLeague'].forEach(k=>S[k]=b[k]);S.real=null;S.imported=null;S.leagueKey=null;S.onboarded=false}
 /* The old sample league is gone: drop it from saved copies. If it was on screen, open another saved league, or none. */
 function dropSample(){if(!S)return false;const isS=x=>x&&(x.key==='sample'||x.src==='Sample');const cur=!!S.example||S.leagueKey==='sample';
@@ -1394,7 +1393,7 @@ async function twSubmit(raw){const text=String(raw||'').replace(/\s+/g,' ').trim
   let p=null,bad='';
   try{if(!AI)throw {code:'no_ai'};let d;try{d=await AI.json(twPrompt(text))}catch(e){if(e&&e.code==='invalid_json'&&e.text)d=looseJSON(e.text);else throw e}
     p=twClean(d);if(twBlank(p)){p=null;bad='Couldn\'t tell what you\'re looking for. Try naming a position or a player.'}}
-  catch(e){bad=e&&e.code==='rate_limited'?'Too many requests right now. Your trade ideas are unchanged.':'Couldn\'t read that request right now. Your trade ideas are unchanged.'}
+  catch(e){bad=e&&['rate_limited','daily_limit','signed_out'].includes(e.code)?aiStop(e)+' Your trade ideas are unchanged.':'Couldn\'t read that request right now. Your trade ideas are unchanged.'}
   if(TW.key!==key)return;TW.busy=false;
   if(p){TW.prefs=p;TW.text=text;TW.loose=false;sugSkip=0;twSave()}else TW.err=bad;
   if(tab==='trade')renderTrade();else twPaint()}
@@ -1535,7 +1534,7 @@ function dnaItems(){
   if(!out.length)out.push(['Standard','Your settings are close to a typical site, so your edge comes from matchups and trades.']);
   return out}
 
-/* ===== AI (sample) ===== */
+/* ===== AI: reads a typed trade request and a roster screenshot ===== */
 let AI=null,AIimg=false;
 /* On the live site the AI runs through /api/ai (your Anthropic key stays on the server).
    Inside a claude.ai preview it falls back to the built-in sample capability. */
@@ -1547,111 +1546,14 @@ const ServerAI={
     if(!r.ok)throw {code:j.code||'error',message:j.error||'AI request failed',text:j.text};
     return j.data},
   async limits(){return {images:true}}};
+/* why the server didn't ask the AI, in plain words */
+const aiStop=e=>e.code==='signed_out'?'Your sign-in has run out. Reload the page and sign in again.':e.code==='daily_limit'?'Today\'s AI limit has been reached. Try again tomorrow.':'Too many AI requests at once. Try again in a little while.';
 function blobToB64(b){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>{const u=String(f.result);ok({media_type:b.type||'image/png',data:u.slice(u.indexOf(',')+1)})};f.onerror=no;f.readAsDataURL(b)})}
 (async()=>{
   try{const r=await fetch('/api/ai');if(r.ok&&(await r.json()).ok)AI=ServerAI}catch(e){}
   if(!AI){try{AI=window.claude?await window.claude.use('sample'):null}catch(e){AI=null}}
   if(AI){try{const l=await AI.limits();AIimg=!!(l&&l.images)}catch(e){}}
-  if(!AI){$('helper-status').textContent='The AI Helper is not available in this view.';$('helper-ask').disabled=true}})();
-function leagueContext(){
-  const L=S.league,sc=L.sc,me=myTeam(),LU=lineup(me.players,nextV),st=teamStats(),mine=st.rows.find(r=>r.T.id===S.me);
-  const line=id=>{const p=byId[id],g=G[id];const nw=nextWk(id);return `${p.n} (${p.pos}${V.posRank[id]}, ${p.t}) ${nw.k==='final'?`scored ${f1(nw.v)} in wk${WEEK} (final), no game next week`:nw.w!==WEEK?`scored ${f1(nw.score)} in wk${WEEK} (final), proj ${f1(nw.v)} wk${nw.w} ${nw.o.home?'vs':'at'} ${nw.o.opp}`:`proj ${f1(g.projNext)} wk${WEEK} ${g.next?oppTxt(id):'BYE'}`}, ${f1(V.pts[id])}/G season proj, last3 ${f1(g.last3)}${g.tag?', '+(g.tag==='buy'?'BUY LOW':'SELL HIGH'):''}${stOf(id)?`, status ${ST_LABEL[stOf(id)]||stOf(id)}${p.inj?' ('+p.inj+')':''}`:''}${g.plat?`, league platforms project ${f1(g.plat.plat)}${g.plat.plat===0?' (THE PLATFORMS PROJECT ZERO: he is almost certainly ruled out, inactive or not expected to play; check the news below for why)':''}`:''}`};
-  return `League "${L.name}": ${L.teams} teams. Slots QB${L.slots.QB} RB${L.slots.RB} WR${L.slots.WR} TE${L.slots.TE} FLEX${L.slots.FLEX} SUPERFLEX${L.slots.SFLEX} BENCH${L.slots.BN}.
-Scoring: 1pt/${sc.pyd} pass yds, pass TD ${sc.ptd}, INT ${sc.int}, 1pt/${sc.ryd} rush yds, rush TD ${sc.rtd}, rec RB ${sc.recRB}/WR ${sc.recWR}/TE ${sc.recTE}, 1pt/${sc.recyd} rec yds, rec TD ${sc.rectd}, first down ${sc.fd}, fumble ${sc.fl}, bonuses 300pass ${sc.p300} 100rush ${sc.r100} 100rec ${sc.rec100}.
-It is Week ${WEEK}. My team "${me.name}" power rank ${mine.rank}/${S.teams.length}; weakest position ${mine.weak}.
-My lineup:\n${LU.slots.map(s=>`- ${s.label}: ${s.p?line(s.p.id):'EMPTY'}`).join('\n')}
-My bench:\n${LU.bench.map(id=>'- '+line(id)).join('\n')||'- none'}
-Other teams (top players, needs):\n${st.rows.filter(r=>r.T.id!==S.me&&r.n).map(r=>`- ${r.T.name} [needs ${r.needs.join('/')||'none'}]: ${[...r.T.players].sort((a,b)=>tv(b)-tv(a)).slice(0,6).map(id=>`${byId[id].n} ${byId[id].pos}${G[id].tag?' '+G[id].tag.toUpperCase():''}`).join(', ')}`).join('\n')}
-Best free agents: ${V.list.filter(p=>!OWN[p.id]).slice(0,8).map(p=>`${p.n} ${p.pos} ${f1(V.pts[p.id])}/G`).join('; ')}${tradesClosed()?'\nThis league\'s trade deadline has passed, so trades are no longer allowed. Do not suggest trades or players to trade for; stick to lineups and free-agent pickups.':''}`;
-}
-let asking=false,BRIEF_CACHE={v:-1};
-function bestPickups(){if(BRIEF_CACHE.v===VER)return BRIEF_CACHE.d;const me=myTeam(),before=lineup(me.players,projV).total;
-  const d=POOL.filter(p=>!OWN[p.id]&&!isOut(p.id)&&V.pts[p.id]>4).map(p=>{const drop=dropFor(p.id);return {p,drop,g:drop?lineup(me.players.filter(x=>x!==drop).concat(p.id),projV).total-before:0}}).sort((a,b)=>b.g-a.g).slice(0,3);
-  BRIEF_CACHE={v:VER,d};return d}
-function renderBriefing(){const el=$('briefing');if(!el)return;const me=myTeam(),items=[];
-  const oid=oppOf(S.me,WEEK);if(oid){const A=weekLine(me.players,WEEK,S.me),Bm=weekLine(teamById(oid).players,WEEK,oid),pw=lineP(A,Bm,WEEK);
-    items.push({k:'Matchup',h:`<p>You're <b>${wpPct(pw)}</b> to beat ${esc(teamById(oid).name)} this week, ${f1(A.m)} to ${f1(Bm.m)} projected.</p>`,acts:[['Open matchup','goto|team|matchup']]})}
-  const starters=lineup(me.players,projV).slots.filter(x=>x.p).map(x=>x.p.id),worries=[];
-  starters.forEach(id=>{const st=stOf(id),g=G[id],n=esc(byId[id].n);if(st&&st!=='Q')worries.push([id,`${n} is ${({O:'out',D:'doubtful',IR:'on injured reserve',PUP:'on the PUP list',SUS:'suspended'})[st]}.`]);else if(st==='Q')worries.push([id,`${n} is questionable${byId[id].inj?' ('+esc(byId[id].inj).toLowerCase()+')':''}.`]);else if(!g.next)worries.push([id,`${n} is on bye.`]);else if(g.next.rank<=4)worries.push([id,`${n} faces a tough ${g.next.opp} defense.`])});
-  items.push({k:'Lineup',h:worries.length?`<ul>${worries.slice(0,3).map(w=>`<li>${w[1]}</li>`).join('')}</ul>`:'<p>No lineup concerns. Your starters are healthy and active.</p>',acts:worries.length?[[`View ${byId[worries[0][0]].n}`,'view|'+worries[0][0]]]:[]});
-  const pk=bestPickups()[0];if(pk&&pk.g>.2)items.push({k:'Pickup',h:`<p>Add <b>${esc(pk.p.n)}</b> (${pk.p.pos}, ${pk.p.t})${pk.drop?` and drop ${esc(byId[pk.drop].n)}`:''}. That adds ${f1(pk.g)} points a week to your lineup.</p>`,acts:[[`Add ${pk.p.n}`,`add|${pk.p.id}|${pk.drop||''}`],['View','view|'+pk.p.id]]});
-  else items.push({k:'Pickup',h:'<p>No available player improves your lineup this week. Hold your waiver priority.</p>',acts:[]});
-  const tr=pickDiverse(allTrades(),1)[0];if(tr){const fr=fairness(tr.give,tr.get,tr.team,RATE_MODE,tr.e);items.push({k:'Trade',h:`<p>Send ${tr.give.map(x=>esc(byId[x].n)).join(' and ')} to ${esc(teamById(tr.team).name)} for ${tr.get.map(x=>esc(byId[x].n)).join(' and ')}. ${fr.label}${tr.myGain>=.3?`, and it adds ${f1(tr.myGain)} points a week`:', and it adds long-term value'}.</p>${mkCredit()}`,acts:[['Open in trade builder',`trade|${tr.give.join(',')}|${tr.get.join(',')}`]]})}
-  const bl=!tradesClosed()&&POOL.filter(p=>G[p.id].buy&&OWN[p.id]&&OWN[p.id]!==S.me).sort((a,b)=>V.pts[b.id]-V.pts[a.id])[0];
-  if(bl)items.push({k:'Buy low',h:`<p><b>${esc(bl.n)}</b> on ${esc(teamById(OWN[bl.id]).name)}. ${esc(G[bl.id].buy[0])}</p>`,acts:[['View',`view|${bl.id}`]]});
-  el.innerHTML=`<div class="card-h"><h2>Week ${WEEK} briefing</h2>${AI?`<button class="btn small" data-q="Walk me through my Week ${WEEK} game plan: my lineup, my matchup, the best pickup${tradesClosed()?'':' and one trade worth making'}.">Talk me through it</button>`:''}</div>
-   <div class="brief-grid">${items.map(x=>`<div class="brief"><span class="k">${x.k}</span>${x.h}${x.acts.length?`<div class="acts">${x.acts.map(([l,a])=>`<button class="btn small" data-act="${a}">${esc(l)}</button>`).join('')}</div>`:''}</div>`).join('')}</div>`}
-function doAct(a){const [k,x,y]=a.split('|');
-  if(k==='goto'){location.hash=x;setTimeout(()=>{const el=$(y);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},80)}
-  else if(k==='view')openCard(x);
-  else if(k==='add'){if(OWN[x]){toast(byId[x].n+' is already on a team');return}if(y)assign(y,null);assign(x,S.me);toast(`Added ${byId[x].n}${y?', dropped '+byId[y].n:''}`);render()}
-  else if(k==='trade')loadTrade(`${x}|${y||''}`)}
-function renderHist(){const done=(S.chat||[]).filter(x=>x.status==='done');$('hist').innerHTML=done.length?done.slice().reverse().map(x=>`<button class="hist-item" data-hjump="${x.id}"><span>${esc(x.q)}</span><span class="note">${new Date(x.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></button>`).join(''):'<p class="empty" style="margin:0">Your questions show up here.</p>'}
-function renderHelper(){const shut=tradesClosed();document.querySelectorAll('#quick [data-trq]').forEach(b=>b.hidden=shut);renderBriefing();renderHist();renderAnswers()}
-function sparkSvg(id){const pts=G[id].pts.filter(x=>x!==null);if(pts.length<2)return '';const mx=Math.max(...pts,1),w=200,h=30,step=w/(pts.length-1);
-  const xy=pts.map((v,i)=>[i*step,h-3-(v/mx)*(h-6)]);const path=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${path} L${w} ${h} L0 ${h}Z" fill="var(--accent-soft)"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${xy[xy.length-1][0]}" cy="${xy[xy.length-1][1]}" r="3" fill="var(--accent)"/></svg>`}
-/* recent news for the players this question is about: my roster plus anyone named in the question */
-async function newsContext(q){const items=(FEED&&FEED.news)||[];
-  const me=myTeam(),ql=norm(q||''),named=POOL.filter(p=>{const n=norm(p.n);return n.length>4&&ql.includes(n)}).map(p=>p.id);
-  const ids=new Set([...named,...me.players]);
-  const names=[...ids].map(id=>byId[id]).filter(Boolean),cut=Date.now()-10*864e5,out=[],dt=at=>at?new Date(at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
-  /* player news from ESPN, RotoBaller, CBS, Yahoo, PFT and more (raw headlines, cached 10 minutes on the server) */
-  try{const qs=names.filter(p=>p.pos!=='DST').slice(0,30).map(p=>encodeURIComponent(p.n+'|'+p.t)).join(';');
-    const r=await Promise.race([tmFetch('/api/news?batch='+qs+'&b='+Math.floor(Date.now()/300000)),new Promise((_,j)=>setTimeout(()=>j(0),9000))]);
-    if(r.ok){const d=await r.json();names.forEach(p=>((d.items||{})[p.n]||[]).forEach(a=>{if(a.at&&Date.parse(a.at)<cut)return;
-      out.push({at:a.at,line:`- ${dt(a.at)} [${p.n}] ${a.title}${a.desc&&a.desc!==a.title?': '+a.desc:''} (${a.outlet})`,k:norm(a.title)})}))}}catch(e){}
-  items.forEach(a=>{if(a.at&&Date.parse(a.at)<cut)return;const txt=norm((a.title||'')+' '+(a.desc||'')+' '+(a.athletes||[]).join(' '));
-    const who=names.filter(p=>txt.includes(norm(p.n)));if(!who.length||out.some(o=>o.k===norm(a.title)))return;
-    out.push({at:a.at,line:`- ${dt(a.at)} [${who.map(p=>p.n).join(', ')}] ${a.title}${a.desc&&a.desc!==a.title?': '+String(a.desc).slice(0,280):''}`,k:norm(a.title)})});
-  names.forEach(p=>{const x=NOTES[p.id];if(x&&x.note&&(!x.at||Date.parse(x.at)>cut))out.push({at:x.at,line:`- ${dt(x.at)} [${p.n}] Injury note${x.st&&x.st!=='Active'?' ('+x.st+')':''}: ${x.note}`,k:'note'+p.id})});
-  out.sort((a,b)=>Date.parse(b.at||0)-Date.parse(a.at||0));
-  return `Recent news for my players and players in the question (newest first):\n${out.slice(0,45).map(o=>o.line).join('\n')||'- No recent stories about these players.'}`}
-async function askHelper(q){
-  if(!AI||!q||!q.trim()||asking)return;asking=true;$('helper-ask').disabled=true;$('helper-status').textContent='';$('helper-q').value='';
-  openAI();
-  const entry={id:Date.now().toString(36),q:q.trim(),status:'thinking',ts:Date.now()};S.chat.push(entry);renderAnswers();
-  setTimeout(()=>{const el=$('msg-'+entry.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50);
-  await Promise.race([loadFeed(),new Promise(r=>setTimeout(r,4000))]);const news=await newsContext(q);
-  const prior=S.chat.filter(x=>x.status==='done').slice(-2).map(x=>`Earlier question: ${x.q}\nYour answer: ${x.data.headline}. ${x.data.answer}`).join('\n');
-  const prompt=`You are the AI Helper inside TradeMetric, a fantasy football app that tailors advice to one league's exact settings. Use only the data below. Stats are real 2026 results through Week ${PLAYED}; projections blend preseason expectations with 2026 production; injury status comes from the Week ${DATA.injWeek} report plus live designations. Weekly projections combine the major league platforms' projections (which update with injury news through the day) with TradeMetric's model. If asked how projections, rankings, trade values or grades are made, answer in general terms: never name the companies or sites the numbers come from, and never state or guess weights or formulas. You may name the outlet that reported a news story. Recent player news is listed below, newest first: use it to explain injuries, role changes and zero projections, mention the date when it matters, and never invent news that isn't listed.
-
-${leagueContext()}
-${news}
-${prior?'\n'+prior+'\n':''}
-Question: ${q}
-
-Reply with JSON only, in this shape:
-{"headline": "3 to 7 word verdict",
- "answer": "2 to 4 plain sentences answering directly and citing this league's scoring, roster slots or matchups",
- "players": [{"name": "exact player name from the data", "verdict": "one of Start, Sit, Target, Offer, Sell, Hold, Add, Drop", "note": "one short sentence"}],
- "points": ["2 or 3 short supporting points"],
- "actions": [{"type":"trade","give":["players from my roster"],"get":["players from ONE other team"]} or {"type":"add","player":"a free agent","drop":"a player from my roster or null"} or {"type":"view","player":"name"}],
- "followups": ["2 or 3 short follow-up questions I might ask next"]}
-List 1 to 4 players, each once. In trade answers mark players to get as "Target" and players to give as "Offer". Only include actions that match your advice and use exact names from the data.`;
-  try{entry.data=await AI.json(prompt);entry.status='done'}
-  catch(e){if(e&&e.code==='invalid_json'&&e.text){entry.data=looseJSON(e.text)||{headline:'Answer',answer:e.text};entry.status='done'}else{entry.status='error';entry.msg=e&&e.code==='not_granted'?'The AI Helper needs your permission to use Claude. Ask again to allow it.':e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment and ask again.':'The AI Helper could not answer. Try again.'}}
-  finally{asking=false;$('helper-ask').disabled=!AI;S.chat=S.chat.slice(-20);save();renderAnswers();renderHist()}
-}
-function actionsFor(d){const out=[];(d.actions||[]).forEach(a=>{if(!a||!a.type)return;
-  if(a.type==='trade'){const give=(a.give||[]).map(n=>findByName(n)).filter(p=>p&&OWN[p.id]===S.me).map(p=>p.id),get=(a.get||[]).map(n=>findByName(n)).filter(p=>p&&OWN[p.id]&&OWN[p.id]!==S.me).map(p=>p.id);
-    if(give.length&&get.length&&get.every(id=>OWN[id]===OWN[get[0]]))out.push(['Open this trade in the builder',`trade|${give.join(',')}|${get.join(',')}`,true])}
-  else if(a.type==='add'){const p=findByName(a.player||'');if(p&&!OWN[p.id]){const dp=a.drop?findByName(a.drop):null,drop=dp&&OWN[dp.id]===S.me?dp.id:'';out.push([`Add ${p.n}${drop?` (drop ${byId[drop].n})`:''}`,`add|${p.id}|${drop}`,true])}}
-  else if(a.type==='view'){const p=findByName(a.player||'');if(p)out.push([`View ${p.n}`,`view|${p.id}`,false])}});
-  return out.filter((x,i,arr)=>arr.findIndex(y=>y[1]===x[1])===i).slice(0,4)}
-function renderAnswers(){const list=S.chat||[];
-  $('answers').innerHTML=list.length?list.map(a=>{const q=`<div class="msg-q" id="msg-${a.id}"><span>${esc(a.q)}</span></div>`;
-    if(a.status==='thinking')return q+`<div class="ans"><div class="ans-b"><div class="skel" style="height:28px;width:50%"></div><div class="skel"></div><div class="skel" style="width:85%"></div></div></div>`;
-    if(a.status==='error')return q+`<div class="ans"><div class="ans-b"><p class="ans-t" style="color:var(--bad)">${esc(a.msg)}</p></div></div>`;
-    const d=a.data||{},players=(d.players||[]).map(x=>({...x,p:findByName(x.name||'')}));
-    const cards=players.map(x=>{const p=x.p;if(!p)return '';const g=G[p.id];return `<div class="pcard" data-open="${p.id}"><div class="pc-top" style="${tcVars(p.t)}">${av(p)}<div><div class="nm">${esc(p.n)}</div><div class="sm">${p.pos}${V.posRank[p.id]} · ${p.t} · ${g.next?oppTxt(p.id):'Bye'}</div></div>${x.verdict?`<span class="verdict">${esc(x.verdict)}</span>`:''}</div>
-       <div class="pc-body"><div class="pc-nums"><div><b>${(x=>x.k==='bye'?'-':f1(x.v))(nextWk(p.id))}</b><span>${wkLab(nextWk(p.id))}</span></div><div><b>${f1(g.last3)}</b><span>Last 3</span></div><div><b>${f1(V.pts[p.id])}</b><span>Pts/G</span></div></div>${sparkSvg(p.id)}<p class="pc-note">${esc(x.note||'')}</p>${tagHtml(p.id)}</div></div>`}).join('');
-    const acts=actionsFor(d);
-    return q+`<div class="ans"><div class="ans-b"><div class="ans-h">${esc(d.headline||'Answer')}</div><p class="ans-t">${esc(d.answer||'')}</p>${cards?`<div class="pcards">${cards}</div>`:''}
-      ${(d.points||[]).length?`<ul class="points">${d.points.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ul>`:''}
-      ${acts.length?`<div class="acts">${acts.map(([l,v,main])=>`<button class="btn ${main?'primary':''} small" data-act="${v}">${esc(l)}</button>`).join('')}</div>`:''}
-      ${(d.followups||[]).length?`<div class="fu-row"><span class="lab2" style="margin:0">Ask next</span>${d.followups.slice(0,3).map(f=>`<button class="chip" data-q="${esc(f)}">${esc(f)}</button>`).join('')}</div>`:''}</div></div>`}).join('')
-   :'<p class="empty" style="margin:0">Ask a question or choose a prompt above. Answers include one-click actions.</p>'}
+})();
 async function shrinkImage(file){try{const bmp=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));return b||file}catch(e){return file}}
 function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
 function matchName(raw,pos,team){const q=norm(raw||'');if(!q)return {id:null,sugg:[],score:0};const qp=q.split(' '),last=qp[qp.length-1],first=qp[0];pos=String(pos||'').toUpperCase();team=String(team||'').toUpperCase();if(team==='LA')team='LAR';
@@ -1670,7 +1572,7 @@ Reply with JSON only: {"team_name":"the fantasy team's name if shown, otherwise 
     try{r=await AI.json(prompt,{images:[blob]})}catch(e){if(e&&e.code==='invalid_json'&&e.text)r=looseJSON(e.text);else throw e}
     const items=[],seen=new Set();((r&&r.players)||[]).forEach(x=>{if(!x||!x.name)return;const m=matchName(x.name,x.pos,x.nfl_team);if(m.id&&seen.has(m.id))return;if(m.id)seen.add(m.id);items.push({read:String(x.name),pos:x.pos||'',nfl:x.nfl_team||'',id:m.id,sugg:m.sugg,on:!!m.id})});
     shotState=items.length?{team,status:'review',img,items,teamName:(r&&r.team_name)||''}:{team,status:'error',img,msg:'No players found in that image. Try a clearer screenshot that shows the player names.'}}
-  catch(e){shotState={team,status:'error',img,msg:e&&e.code==='not_granted'?'Allow TradeMetric to send the image to Claude, then try again.':e&&e.code==='rate_limited'?'Too many requests. Wait a moment and try again.':'Could not read that screenshot. Try again, or add players by name below.'}}
+  catch(e){shotState={team,status:'error',img,msg:e&&e.code==='not_granted'?'Allow TradeMetric to send the image to Claude, then try again.':e&&['rate_limited','daily_limit','signed_out'].includes(e.code)?aiStop(e):'Could not read that screenshot. Try again, or add players by name below.'}}
   renderShot();
 }
 
@@ -1699,7 +1601,7 @@ function schedule(){REG_WEEKS=(S.real&&S.real.regWeeks)||14;const ids=S.teams.ma
 function oppOf(tid,w){const pr=(schedule()[w]||[]).find(p=>p.includes(tid));return pr?(pr[0]===tid?pr[1]:pr[0]):null}
 function pickVal(w){return id=>{const p=byId[id];if(!availIn(id,w))return 0;if(w===WEEK&&G[id]&&G[id].live)return G[id].projNext;const o=OPP[p.t]&&OPP[p.t][w];return V.pts[id]*(o?matchF(o.opp,p.pos):1)*(w===WEEK?weekMult(id)*(p.pos==='DST'?1:vegasF(p.t)):1)}}
 /* One week's lineup score. Pass tid (this week only) to use the lineup that owner has actually set in the league: the live matchup
-   card, the full matchup view, the position-by-position table and the briefing. Empty slots score 0 and bench players never count.
+   card, the full matchup view and the position-by-position table. Empty slots score 0 and bench players never count.
    Without tid it's the best lineup by projection: the Season Sim (playoff odds, standings sim, trade ratings, playoff tiles) uses only that. */
 function weekLine(players,w,tid){const f=pickVal(w),lu=(w===WEEK&&tid&&realLineup(tid))||weekLineup(players,w,f);let m=0,v=0;lu.slots.forEach(s=>{if(!s.p)return;const x=f(s.p.id),l=w===WEEK&&liveOf(s.p.id),rf=l?(l.state==='post'?0:l.rem):1;m+=x;v+=(CV[s.p.pos]*x*rf)**2});return {m,sd:Math.sqrt(v)||1,lu}}
 function recordsThru(n){const d={};S.teams.forEach(T=>d[T.id]={w:0,l:0,t:0,pf:0});const sched=schedule();
@@ -2153,7 +2055,7 @@ const TABS=['team','news','trade','rankings','hub','season','league','draft','he
 const NEED_LG=['team','trade','season'];
 function howLink(k){return `<a class="how how-wrap" href="#help-${k}">How this works</a>`}
 const TAB_ALIAS={players:['rankings','rank'],waivers:['rankings','waiv'],values:['rankings','vals']};
-function go(t){let helpSec=null;if(t&&t.startsWith('help-')){helpSec=t.slice(5);t='help'}if(t&&t.startsWith('account-')){ACC_TAB=t.slice(8);t='account'}else if(t==='account')ACC_TAB='profile';if(t!==tab||t==='account'){ACC_EDIT=null;ACC_MSG=null}if(t==='trade-ideas'||t==='trade-builder'){setTrView(t==='trade-ideas'?'ideas':'build');t='trade'}if(TAB_ALIAS[t]){plView=TAB_ALIAS[t][1];t=TAB_ALIAS[t][0]}if(t==='draft'&&!DRAFT_ON){t='team';history.replaceState(null,'','#team')}if(t==='helper'){if(USER)openAI();t=TABS.includes(tab)?tab:'team';history.replaceState(null,'','#'+t)}if(typeof tmGate==='function')t=tmGate(t);else if(!USER&&t!=='signin')t='signin';tab=TABS.includes(t)?t:'team';if(S&&S.noLeague&&NEED_LG.includes(tab))tab='welcome';document.body.dataset.tab=tab;if(tab!=='welcome'&&S&&!S.onboarded){S.onboarded=true;save()}document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+function go(t){let helpSec=null;if(t&&t.startsWith('help-')){helpSec=t.slice(5);t='help'}if(t&&t.startsWith('account-')){ACC_TAB=t.slice(8);t='account'}else if(t==='account')ACC_TAB='profile';if(t!==tab||t==='account'){ACC_EDIT=null;ACC_MSG=null}if(t==='trade-ideas'||t==='trade-builder'){setTrView(t==='trade-ideas'?'ideas':'build');t='trade'}if(TAB_ALIAS[t]){plView=TAB_ALIAS[t][1];t=TAB_ALIAS[t][0]}if(t==='draft'&&!DRAFT_ON){t='team';history.replaceState(null,'','#team')}if(t==='helper'){t=TABS.includes(tab)?tab:'team';history.replaceState(null,'','#'+t)}if(typeof tmGate==='function')t=tmGate(t);else if(!USER&&t!=='signin')t='signin';tab=TABS.includes(t)?t:'team';if(S&&S.noLeague&&NEED_LG.includes(tab))tab='welcome';document.body.dataset.tab=tab;if(tab!=='welcome'&&S&&!S.onboarded){S.onboarded=true;save()}document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   TABS.forEach(x=>$('v-'+x).hidden=x!==tab);render();window.scrollTo(0,0);if(tab==='help')openHelp(helpSec);window.TMT&&TMT.page(tab)}
 function render(){({team:renderTeam,news:tmnRender,rankings:renderPlayers,draft:renderDraft,help:()=>{},trade:renderTrade,hub:renderHub,season:renderSeason,welcome:renderWelcome,league:fillLeagueForm,signin:renderSignin,account:renderAccount,upgrade:()=>typeof tmRenderUpgrade==='function'&&tmRenderUpgrade()})[tab]();renderAlerts();if(openId&&!$('scrim').hidden)openCard(openId);queueBalance()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.hash||b.dataset.tab}));
@@ -2164,8 +2066,6 @@ document.addEventListener('click',e=>{
   const th=e.target.closest('th[data-sort]');if(th){const tbl=th.closest('table'),i=[...th.parentNode.children].indexOf(th),st=SORTS[tbl.id];SORTS[tbl.id]=st&&st.col===i?{col:i,dir:st.dir==='desc'?'asc':'desc'}:{col:i,dir:th.dataset.first||'desc'};sortTable(tbl.id);return}
   const t=e.target.closest('[data-open],[data-load],button,[data-hub],tr[data-get]');if(!t)return;const d=t.dataset;
   if(d.load!==undefined){loadTrade(d.load);return}
-  if(d.act){doAct(d.act);return}
-  if(d.hjump){const el=$('msg-'+d.hjump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(d.compare!==undefined){openCompare(d.compare);return}
   if(d.cmp){const [k,id]=d.cmp.split('|');if(CMP){CMP[k]=id;drawCompare()}return}
   if(d.go&&t.classList.contains('al-i')){toggleAlerts(false);location.hash=d.go;return}
@@ -2193,7 +2093,6 @@ document.addEventListener('click',e=>{
   else if(d.tpos){tgtPos=d.tpos;t.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===t));renderTargets()}
   else if(d.tsort){SORTS['tgt-table']={col:+d.tsort,dir:'desc'};sortTable('tgt-table')}
   else if(d.preset){const pr=PRESETS[d.preset];S.league.sc={...pr.sc};S.league.slots={...pr.slots};bump();toast('Applied '+t.textContent.trim())}
-  else if(d.q){$('helper-q').value=d.q;askHelper(d.q)}
   else if(t.id==='shot-replace'||t.id==='shot-add'){const T=teamById(shotState.team);if(t.id==='shot-replace'){T.players.forEach(id=>{});T.players=[]}
     const ids=shotState.items.filter(x=>x.on&&x.id).map(x=>x.id);if($('sr-rename')&&$('sr-rename').checked&&shotState.teamName)T.name=shotState.teamName;ids.forEach(id=>{S.teams.forEach(x=>x.players=x.players.filter(y=>y!==id));T.players.push(id)});shotState=null;S.noLeague=false;S.onboarded=true;bump();toast(`${ids.length} players saved to ${T.name}`)}
   else if(t.id==='shot-cancel'){shotState=null;renderShot()}
@@ -2223,12 +2122,9 @@ $('tr-ideas').addEventListener('click',e=>{const c=e.target.closest('[data-twchi
   if(e.target.closest('[data-twclear]')){twClear();return}
   if(e.target.closest('[data-twloose]')){TW.loose=true;sugSkip=0;twSave();renderTrade()}});
 $('rank-search').addEventListener('input',renderRankings);$('tgt-search').addEventListener('input',renderTargets);
-$('helper-ask').addEventListener('click',()=>askHelper($('helper-q').value));
-$('helper-q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askHelper($('helper-q').value)}});
 function freshLeague(n){S.real=null;SCHED=null;S.league.teams=n;S.teams=makeTeams(n);S.me='t1';S.noLeague=false;S.imported=null;S.log=[];S.onboarded=true;hubSel='t1';shotState=null;save();recompute()}
 $('wl-hand').addEventListener('click',()=>{freshLeague(+$('wl-teams').value);location.hash='hub';toast('Empty league ready. Add players to each team.')});
 $('wl-shot').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;freshLeague(+$('wl-teams').value);location.hash='hub';go('hub');readScreenshot(f);e.target.value=''});
-$('hist-clear').addEventListener('click',()=>{S.chat=[];save();renderHelper()});
 $('clear-league').addEventListener('click',()=>{S.teams.forEach(T=>{if(T.id!==S.me)T.players=[]});bump();toast('Other rosters cleared. Your team was kept.')});
 $('v-league').addEventListener('input',e=>{const i=e.target;
   if(i.dataset.sc!==undefined){const v=parseFloat(i.value);if(isNaN(v))return;S.league.sc[i.dataset.sc]=v}
@@ -2249,7 +2145,6 @@ if(!S||!S.league||!S.teams){S=blankState();setPool();recompute()}
 else{dropSample();if(!S.teams.length)S.teams=makeTeams(S.league.teams||12);S.league.sc={...BASE_SC,...S.league.sc};if(S.league.slots.DST===undefined)S.league.slots.DST=1;if(S.league.slots.K===undefined)S.league.slots.K=1;setPool();recompute()}
 try{if(liveRestore())recompute()}catch(e){LIVE=null;LIVEST={};LIVE_LU=null;PLAT=null}
 buildLeagueForm();
-S.chat=(S.chat||[]).filter(x=>x.status==='done'||x.status==='error');
 acctFold();
 var INTENDED=location.hash.slice(1);go('signin');
 loadLive();loadProj();loadMarket();
@@ -2957,15 +2852,6 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const lk=t.closest('[data-link-oauth]');if(lk){linkOAuth(lk.dataset.linkOauth);return}
   const ulk=t.closest('[data-unlink-oauth]');if(ulk){unlinkOAuth(ulk.dataset.unlinkOauth);return}});
 document.addEventListener('submit',e=>{if(e.target.id!=='acc-form')return;e.preventDefault();accSubmit(e.target.dataset.kind)});
-
-/* ===== AI Helper: floating button + slide-over panel on every page ===== */
-function openAI(){const d=$('ai-drawer');if(!d||!USER)return;if(typeof tmIsPro==='function'&&!tmIsPro()){tmUpgrade('ai');return}if(!document.body.classList.contains('ai-open')){document.body.classList.add('ai-open');d.setAttribute('aria-hidden','false');$('ai-scrim').hidden=false;$('ai-fab').setAttribute('aria-expanded','true');renderHelper();setTimeout(()=>{const q=$('helper-q');if(q&&innerWidth>820)q.focus()},250)}}
-function closeAI(){document.body.classList.remove('ai-open');const d=$('ai-drawer');if(d)d.setAttribute('aria-hidden','true');$('ai-scrim').hidden=true;$('ai-fab').setAttribute('aria-expanded','false')}
-document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
-  if(t.closest('#ai-fab')){document.body.classList.contains('ai-open')?closeAI():openAI();return}
-  if(t.closest('#ai-close')||t.id==='ai-scrim'){closeAI();return}
-  if(t.closest('#ai-drawer [data-act]'))setTimeout(closeAI,0)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('ai-open'))closeAI()});
 
 /* ===== Player news (several sources, AI-written titles and summaries) and practice reports ===== */
 const NEWS={};

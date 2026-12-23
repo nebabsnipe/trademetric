@@ -9,6 +9,7 @@ import { sharedOn, recapsGet, recapsPut, archiveMerge } from './_shared.js';
 import { seal, openSeal, factsFor, normName } from './_story.js';
 import { withSentry } from './_sentry.js';
 import { proOnly } from './_plan.js';
+import { aiViewer, aiSpend } from './_ai_guard.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY || process.env.APIKEY1;
 const MODEL = process.env.NEWS_MODEL || 'claude-haiku-5-5';
@@ -411,17 +412,6 @@ async function handler(req, res) {
     return res.status(200).json({ ai: true, items: v, err: Object.keys(v).length < items.length ? LAST_ERR || undefined : undefined });
   }
   const name = String(q.name || '').slice(0, 60), team = String(q.team || '').toUpperCase().slice(0, 4), pos = String(q.pos || '').slice(0, 4);
-  /* batch mode for the AI Helper: raw headlines for many players at once, no AI summaries (so no cost).
-     GET /api/news?batch=Name|TEAM;Name|TEAM  (first 6 also search Google News) */
-  if (q.batch) {
-    const list = String(q.batch).split(';').map(x => x.split('|')).filter(x => x[0]).slice(0, 30).map(([n, t]) => [String(n).slice(0, 60), String(t || '').toUpperCase().slice(0, 4)]);
-    const out = {};
-    await Promise.all(list.map(async ([n, t], i) => {
-      try { const { items } = await collect(n, t, false, i >= 6); out[n] = items.slice(0, 3).map(x => ({ title: x.title, desc: clip(x.desc, 300), outlet: x.outlet, at: x.at })); } catch { out[n] = []; }
-    }));
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
-    return res.status(200).json({ updated: new Date().toISOString(), items: out });
-  }
   /* feed mode for the News tab: injury and role stories for everyone on your rosters, from every outlet above
      plus a Google News search per player (which itself spans dozens of sites). No AI, so no cost.
      GET /api/news?feed=Name|TEAM|POS|i;Name|TEAM|POS;...   (i = currently injured: search injury news for him) */
@@ -518,22 +508,29 @@ async function handler(req, res) {
     const { items, report } = await collect(name, team, true);
     return res.status(200).json({ name, ai: !!API_KEY, model: MODEL, report, items: items.map(i => ({ src: i.src, outlet: i.outlet, title: i.title, desc: (i.desc || '').slice(0, 160), at: i.at, also: i.also })) });
   }
-  const key = norm(name) + '|' + team;
+  /* one player's card. Signed-in accounts only, because the write-up costs money, and only for players in our own data: a
+     made-up name gets plain headlines and never reaches the AI. The answer goes to a signed-in person, so it is never
+     kept in a cache on the way; this server remembers it for 30 minutes for everyone. */
+  const who = await aiViewer(req, res); if (!who) return;
+  res.setHeader('Cache-Control', 'no-store');            // the page itself remembers it for 20 minutes
+  const f = await factsFor(name, team, req.headers.host), P = f ? { n: f.n, t: f.t, pos: f.pos } : { n: name, t: team, pos };
+  const key = norm(P.n) + '|' + P.t;
   const c = cache.get(key);
-  if (c && Date.now() - c.at < 30 * 60e3) { res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600'); return res.status(200).json(c.v); }
-  const { items } = await collect(name, team, false);
-  const ai = await summarize(name, team, pos, items);
+  if (c && Date.now() - c.at < 30 * 60e3) return res.status(200).json(c.v);
+  const { items } = await collect(P.n, P.t, false);
+  const write = !!f && !!API_KEY && items.length > 0 && !(await aiSpend('news', who.id));
+  const ai = write ? await summarize(P.n, P.t, P.pos, items) : null;
   let out = items.map((x, i) => {
     const a = ai && ai.find(z => z && z.i === i);
     return { title: (a && a.title) || x.title, summary: (a && a.summary) || clip(x.desc, 260), headline: x.title, outlet: x.outlet, also: x.also.slice(0, 3), url: x.pay ? null : x.url, pay: !!x.pay, at: x.at, relevant: a ? a.relevant !== false : true, ai: !!a };
   }).filter(x => x.relevant);
-  const v = { name, updated: new Date().toISOString(), ai: !!ai, items: out.slice(0, 4) };
-  if (!ai && items.length) { v.aiError = LAST_ERR; }
-  cache.set(key, { at: Date.now(), v });
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+  const v = { name: P.n, updated: new Date().toISOString(), ai: !!ai, items: out.slice(0, 4) };
+  if (write && !ai) v.aiError = LAST_ERR;
+  /* a failed write-up is tried again after 5 minutes. One skipped because this account hit its limit isn't kept at all */
+  if (f && (write || !API_KEY || !items.length)) cache.set(key, { at: Date.now() - (write && !ai ? 25 * 60e3 : 0), v });
   return res.status(200).json(v);
 }
 
 /* Free for everyone: the league-wide top stories (league, trades) and their recaps. Pro: news about your own
-   players (feed, batch, one player's card). Refused for non-Pro callers once the beta switch is off (api/_plan.js). */
+   players (feed, one player's card). Refused for non-Pro callers once the beta switch is off (api/_plan.js). */
 export default withSentry(proOnly(handler, req => { const q = req.query || {}; return !(q.league || q.trades || q.recap || q.probe || q.off); }), 'news');
