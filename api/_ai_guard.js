@@ -11,7 +11,7 @@
 import { viewerOf } from './_plan.js';
 import { hash, kvGet, kvPut, sharedOn } from './_shared.js';
 
-/* ask: the AI Helper, trade requests and screenshots. news: a player's headlines written up, far cheaper per call */
+/* ask: trade requests and screenshots. news: a player's headlines written up, far cheaper per call */
 const LIMITS = { ask: { hour: 20, day: 40, site: 300 }, news: { hour: 120, day: 150, site: 1500 } };
 
 const hours = new Map(), days = new Map();

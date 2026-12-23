@@ -31,8 +31,8 @@ r = await ask(); ok('AI, signed out: refused, nothing spent', r.st === 401 && r.
 r = await ask('fake-token'); ok('AI, made-up sign-in: refused, nothing spent', r.st === 401 && !r.ai, r);
 authDown = true; r = await ask('good-down'); ok('AI, sign-in service down: "try again", nothing spent', r.st === 503 && !r.ai, r); authDown = false;
 r = await ask('good-ann'); ok('AI, signed in: answered', r.st === 200 && r.out.data && r.out.data.headline === 'Start him' && r.ai === 1, r);
-r = await ask('good-ann', 'x'.repeat(40001)); ok('AI, huge request: refused, nothing spent', r.st === 413 && !r.ai, r);
-r = await ask('good-ann', 'x'.repeat(34000)); ok('AI, the longest real request still fits', r.st === 200 && r.ai === 1, r);
+r = await ask('good-ann', 'x'.repeat(12001)); ok('AI, huge request: refused, nothing spent', r.st === 413 && !r.ai, r);
+r = await ask('good-ann', 'x'.repeat(5000)); ok('AI, the longest real request still fits', r.st === 200 && r.ai === 1, r);
 r = await ask('good-ann', 'read this', [{ media_type: 'image/png', data: 'A'.repeat(100) }, { media_type: 'image/png', data: 'B' }]); ok('AI, one screenshot goes through, extra ones are left out', r.ai === 1 && sent.messages[0].content.filter(c => c.type === 'image').length === 1, r);
 r = await ask('good-ann', 'read this', [{ media_type: 'image/png', data: 'A'.repeat(3e6 + 1) }]); ok('AI, oversized picture: refused, nothing spent', r.st === 413 && !r.ai, r);
 r = await ask('good-ann', 'read this', 'not a list'); ok('AI, a broken picture list doesn\'t crash it', r.st === 200, r);

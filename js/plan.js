@@ -17,9 +17,9 @@
 var TM_PRICES={
   base:{monthly:5,annual:40,trialDays:7},
   higher:{monthly:7,annual:50,trialDays:7}};      /* the second arm of the PostHog "price-test" flag (off for now) */
-var TM_PRO_LIST=['Trade analyzer, Trade Score and trade ideas','My Team: lineup, matchups and start or sit','Waiver wire, trade values and Season Sim','News on your players, alerts and big-play banners','AI Helper, mock drafts and your season recap'];
+var TM_PRO_LIST=['Trade analyzer, Trade Score and trade ideas','My Team: lineup, matchups and start or sit','Waiver wire, trade values and Season Sim','News on your players, alerts and big-play banners','Mock drafts and your season recap'];
 /* what each locked thing is called on the upgrade screen */
-var TM_FEAT={drafttools:'Mock drafts',leaguefit:'League Fit',team:'My Team',trade:'Trades',season:'Season Sim',hub:'League',waivers:'The waiver wire',values:'Trade values',following:'Following your players',injuries:'Injury news',clips:'Clips',alerts:'Alerts',ai:'The AI Helper',push:'Push notifications',draft:'Mock drafts',recap:'Your season recap',news:'Player news'};
+var TM_FEAT={drafttools:'Mock drafts',leaguefit:'League Fit',team:'My Team',trade:'Trades',season:'Season Sim',hub:'League',waivers:'The waiver wire',values:'Trade values',following:'Following your players',injuries:'Injury news',clips:'Clips',alerts:'Alerts',push:'Push notifications',draft:'Mock drafts',recap:'Your season recap',news:'Player news'};
 var TM_PRO_TABS=['team','trade','season','hub','draft','recap'];
 var TM_OPEN_TABS=['rankings','news','help'];             /* open to signed-out visitors once the beta is over */
 
@@ -87,7 +87,7 @@ function tmGate(want){const u=tmUser();let t=want||'';
   if(TM_PRO_TABS.includes(t)){TM_UPG.feat=t;return 'upgrade'}
   return t}
 
-/* open the upgrade screen for something that isn't a page (the AI Helper, alerts, a News view) */
+/* open the upgrade screen for something that isn't a page (alerts, a News view) */
 function tmUpgrade(feat){if(!tmUser()){if(typeof showSignin==='function')showSignin();return}
   TM_UPG.feat=feat||'';const h='upgrade-'+(feat||'pro');if(location.hash.slice(1)===h&&typeof go==='function')go(h);else location.hash=h}
 
@@ -212,7 +212,6 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||tmIsPr
   else if((el=t.closest('#tmn-seg [data-nf]'))&&el.dataset.nf!=='all')feat=el.dataset.nf==='inj'?'injuries':'clips';
   else if(t.closest('#tmn-tog [data-nshow="mine"]')||t.closest('[data-tm-follow]'))feat='following';
   else if(t.closest('.tmn-gear'))feat='alerts';
-  else if(t.closest('#ai-fab'))feat='ai';
   else if(tmUser()&&t.closest('[data-md="solo"],[data-md="set-solo"],[data-md="set-friends"]'))feat='drafttools';   /* mock drafts: starting one is Pro, joining a friend's room is free */
   else if(t.closest('#alert-btn'))feat='alerts';
   else if((el=t.closest('.nav button[data-tab], .m-sheet a[data-m]'))){const w=el.dataset.tab||el.dataset.m;

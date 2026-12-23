@@ -13,7 +13,7 @@
 - **Privacy policy** at /privacy (privacy.html, `cleanUrls` on in vercel.json), linked in the footer.
 
 ## Polish round 2 (commit c2757a4)
-- **Brand panel**: headline, an example Trade Score card (labelled "Example"), six features (Trade Score, Season Sim, Rankings, Waivers, League Sync, AI Helper), a beta badge, and a "Create a free account" button on the sign-in screen only. At 820px and below it shrinks to the headline plus feature chips. At 480px and below the beta badge moves under the chips.
+- **Brand panel**: headline, an example Trade Score card (labelled "Example"), six features (Trade Score, Season Sim, Rankings, Waivers, League Sync, Alerts), a beta badge, and a "Create a free account" button on the sign-in screen only. At 820px and below it shrinks to the headline plus feature chips. At 480px and below the beta badge moves under the chips.
 - **Code input**: `codeField()` / `paintOtp()` in js/app.js, styles `.otp*`. Six underlined slots over one real input, maxlength 6. Six digits auto-submit on the confirm screen. A wrong or short code clears the input, shakes, turns the slots red and shows the message (`codeFail()`).
 - **Bug fixed**: the resend countdown no longer re-renders the whole card every second (it used to wipe a half-typed code).
 - **Style**: 10px radius in the auth block, 44px inputs, 1px accent focus with a soft ring, social buttons with a plain mark.

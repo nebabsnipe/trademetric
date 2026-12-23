@@ -304,7 +304,6 @@
       setTimeout(safe(function () { var now = g('SS') || []; if (now.indexOf(id) >= 0 && ssBefore.indexOf(id) < 0) ev('startsit_player_added', { players_on_board: now.length }); }), 0);
     }
     if (t.closest('[data-mu-all]') && !g('MU_ALL')) ev('matchup_opened', { how: 'see_all' });
-    else if ((c = t.closest('[data-act]')) && /matchup/.test(c.dataset.act)) ev('matchup_opened', { how: 'briefing' });
     if ((c = t.closest('[data-nf]'))) ev('news_filter_changed', { filter: c.dataset.nf });
     else if ((c = t.closest('[data-nshow]'))) ev('news_filter_changed', { filter: 'show:' + c.dataset.nshow });
     else if (t.closest('[data-nlg]')) ev('news_filter_changed', { filter: 'league' });

@@ -111,10 +111,16 @@ When the last game of the week ends (normally Monday night), the site keeps show
 
 ## AI costs (2026-12-23)
 
-- **Only signed-in accounts can spend AI money**, during the beta too: the AI Helper, trade requests and screenshots (`/api/ai`) and one player's news (`/api/news?name=`). The rules live in `api/_ai_guard.js`. `tmFetch` in `js/plan.js` always sends the sign-in for these two, and only these two, because a request with a sign-in can't use the shared cache.
+- **Only signed-in accounts can spend AI money**, during the beta too: trade requests and screenshots (`/api/ai`) and one player's news (`/api/news?name=`). The rules live in `api/_ai_guard.js`. `tmFetch` in `js/plan.js` always sends the sign-in for these two, and only these two, because a request with a sign-in can't use the shared cache.
 - **Limits:** 20 AI requests an hour and 40 a day per account, 300 a day for the whole site. A player's news is far cheaper: 120 an hour and 150 a day per account, 1,500 a day for the site. The daily counts are one row each in `shared_kv` (`ai_use:ask`, `ai_use:news`), overwritten every day, with a scrambled account id. No new table. Past the limit, player news still shows plain headlines.
-- A made-up player name gets plain headlines and never reaches the AI. Requests are capped at 40,000 characters and one screenshot.
+- A made-up player name gets plain headlines and never reaches the AI. Requests are capped at 12,000 characters and one screenshot.
 - News summaries (`?recap=1`) were already limited to stories the server found.
 - **The last safety net is the monthly spend limit on the AI account**, set in its console under Spend limits.
 - **When merging into `offseason-main`:** the player take there (`api/_take.js`) already asks for a sign-in, but it should count against the same daily limits (`aiSpend`).
 - Test: `node scripts/test-ai-guard.mjs`.
+
+## AI Helper removed (2026-12-23)
+
+- The owner took the AI question bot off the site: its button, its panel, the weekly briefing inside it, and `/api/news?batch=`, which only it used. The trade request box, the screenshot reader and news summaries stay.
+- Questions people asked before are still in their saved state (`S.chat`) and are no longer read or shown.
+- **When merging into `offseason-main`:** take the Helper out there too.

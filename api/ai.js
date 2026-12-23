@@ -1,4 +1,4 @@
-// Server function for the AI Helper, scouting reports and screenshot reading.
+// Server function that reads a typed trade request and a roster screenshot.
 // Runs on Vercel. Your Anthropic API key lives in the ANTHROPIC_API_KEY
 // (or APIKEY1) environment variable, never in the browser.
 import { withSentry } from './_sentry.js';
@@ -7,7 +7,7 @@ import { aiViewer, aiSpend, AI_LIMIT_TXT } from './_ai_guard.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY || process.env.APIKEY1;
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const MAX_PROMPT = 40000;          // characters. The longest real one (a big league with a full page of news) is about 34,000
+const MAX_PROMPT = 12000;          // characters. The longest real one (a trade request with a big roster) is about 5,000
 const MAX_IMAGE = 3e6;             // characters of base64, about 2 MB. The page shrinks a screenshot well below that before sending it
 
 function parseJSON(text) {

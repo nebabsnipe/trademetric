@@ -412,17 +412,6 @@ async function handler(req, res) {
     return res.status(200).json({ ai: true, items: v, err: Object.keys(v).length < items.length ? LAST_ERR || undefined : undefined });
   }
   const name = String(q.name || '').slice(0, 60), team = String(q.team || '').toUpperCase().slice(0, 4), pos = String(q.pos || '').slice(0, 4);
-  /* batch mode for the AI Helper: raw headlines for many players at once, no AI summaries (so no cost).
-     GET /api/news?batch=Name|TEAM;Name|TEAM  (first 6 also search Google News) */
-  if (q.batch) {
-    const list = String(q.batch).split(';').map(x => x.split('|')).filter(x => x[0]).slice(0, 30).map(([n, t]) => [String(n).slice(0, 60), String(t || '').toUpperCase().slice(0, 4)]);
-    const out = {};
-    await Promise.all(list.map(async ([n, t], i) => {
-      try { const { items } = await collect(n, t, false, i >= 6); out[n] = items.slice(0, 3).map(x => ({ title: x.title, desc: clip(x.desc, 300), outlet: x.outlet, at: x.at })); } catch { out[n] = []; }
-    }));
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
-    return res.status(200).json({ updated: new Date().toISOString(), items: out });
-  }
   /* feed mode for the News tab: injury and role stories for everyone on your rosters, from every outlet above
      plus a Google News search per player (which itself spans dozens of sites). No AI, so no cost.
      GET /api/news?feed=Name|TEAM|POS|i;Name|TEAM|POS;...   (i = currently injured: search injury news for him) */
@@ -543,5 +532,5 @@ async function handler(req, res) {
 }
 
 /* Free for everyone: the league-wide top stories (league, trades) and their recaps. Pro: news about your own
-   players (feed, batch, one player's card). Refused for non-Pro callers once the beta switch is off (api/_plan.js). */
+   players (feed, one player's card). Refused for non-Pro callers once the beta switch is off (api/_plan.js). */
 export default withSentry(proOnly(handler, req => { const q = req.query || {}; return !(q.league || q.trades || q.recap || q.probe || q.off); }), 'news');

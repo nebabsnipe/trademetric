@@ -16,7 +16,7 @@
 | News: top stories (league-wide) | Yes | Yes | Yes |
 | News: following your players, injuries, clips | Sign in | Upgrade screen | Yes |
 | My Team, Trades, Season Sim, League, waivers, trade values | Sign in | Upgrade screen | Yes |
-| AI Helper, alerts bell, big-play banners, push | No | Upgrade screen / hidden | Yes |
+| Alerts bell, big-play banners, push | No | Upgrade screen / hidden | Yes |
 | Player-card news | No | "Part of Pro" line | Yes |
 | Account (plan, leagues, security) | — | Yes | Yes |
 | Mock drafts: create a room or draft solo | Sign in | Upgrade screen | Yes |
@@ -34,7 +34,7 @@
 | `/api/billing/status`, `/checkout`, `/portal` | Signed in (any plan). Checkout is refused while the beta is on |
 | `/api/billing/cron` | Server job (CRON_SECRET) |
 | `/api/news?league=` / `?trades=` / `?recap=` / `?probe=` | Free (top stories) |
-| `/api/news?feed=` / `?batch=` / `?name=` | **Pro** (news about your own players) |
+| `/api/news?feed=` / `?name=` | **Pro** (news about your own players) |
 | `/api/feed` (clips) | **Pro** |
 | `/api/plays` (big plays) | **Pro** |
 | `/api/ai` POST | **Pro** (GET only says whether AI is set up) |
