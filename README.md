@@ -113,8 +113,6 @@ The history is recorded whenever someone has the site open (the live data refres
 
 ## Always the newest build
 
-**Hidden from search:** `vercel.json` sends `X-Robots-Tag: noindex` on every page, so search engines drop the site. Anyone with the address can still open it. To be found again, delete that one rule. Don't block crawlers in a `robots.txt`: they have to read a page to see the rule.
-
 `index.html` is never cached (`vercel.json`), and every css and js file carries a `?v=` number. **Bump those numbers in `index.html` whenever a css or js file changes.** A tab or home-screen copy left open notices the new numbers when it comes back to the front and reloads itself.
 
 ## Coming next
