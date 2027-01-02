@@ -1,5 +1,5 @@
 {"season":2026,"week":17,"fields":["id","pos","status","ppr","half","std"],"teams":{
-"ARI":{"opp":"LV","home":1,"kickoff":"2027-01-03T21:05:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"ARI":{"opp":"LV","home":1,"kickoff":"2027-01-03T21:05:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["trey-mcbride","TE","",15,12.1,9.1],
 ["carson-beck","QB","",12.7,12.7,12.7],
 ["jeremiyah-love","RB","",11.9,10.9,9.9],
@@ -33,7 +33,7 @@
 ["teagan-quitoriano","TE","IR",0,0,0],
 ["tip-reiman","TE","PUP",0,0,0],
 ["trey-benson","RB","IR",0,0,0]]},
-"ATL":{"opp":"NO","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"ATL":{"opp":"NO","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["bijan-robinson","RB","",18.2,16.7,15.2],
 ["drake-london","WR","",14.9,12.4,9.8],
 ["daniel-jones","QB","",11.8,11.8,11.8],
@@ -89,7 +89,7 @@
 ["rashod-bateman","WR","O",0,0,0],
 ["skylar-thompson","QB","IR",0,0,0],
 ["tyler-huntley","QB","IR",0,0,0]]},
-"BUF":{"opp":"MIA","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"BUF":{"opp":"MIA","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["josh-allen","QB","",24.1,24.1,24.1],
 ["james-cook","RB","",17.7,16.9,16.2],
 ["khalil-shakir","WR","",14.3,11.9,9.5],
@@ -115,7 +115,7 @@
 ["dj-moore","WR","O",0,0,0],
 ["keleki-latu","TE","O",0,0,0],
 ["trent-sherfield","WR","",0,0,0]]},
-"CAR":{"opp":"SEA","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"CAR":{"opp":"SEA","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["chuba-hubbard","RB","",18,16.4,14.8],
 ["bryce-young","QB","",14.8,14.8,14.8],
 ["tetairoa-mcmillan","WR","",14.6,12,9.5],
@@ -142,7 +142,7 @@
 ["feleipe-franks","TE","IR",0,0,0],
 ["ja-seem-reed","WR","",0,0,0],
 ["xavier-legette","WR","IR",0,0,0]]},
-"CHI":{"opp":"DET","home":1,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"CHI":{"opp":"DET","home":1,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["caleb-williams","QB","",19.1,19.1,19.1],
 ["d-andre-swift","RB","",17.8,16.3,14.7],
 ["luther-burden-iii","WR","",13.3,11,8.7],
@@ -197,7 +197,7 @@
 ["erick-all","TE","IR",0,0,0],
 ["joe-flacco","QB","",0,0,0],
 ["tanner-hudson","TE","IR",0,0,0]]},
-"CLE":{"opp":"IND","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"CLE":{"opp":"IND","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["shedeur-sanders","QB","",16.3,16.3,16.3],
 ["harold-fannin-jr","TE","",12,9.7,7.4],
 ["quinshon-judkins","RB","",11.4,10.6,9.9],
@@ -223,7 +223,7 @@
 ["dillon-gabriel","QB","",0,0,0],
 ["joe-royer","TE","PUP",0,0,0],
 ["taylen-green","QB","",0,0,0]]},
-"DAL":{"opp":"NYG","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"DAL":{"opp":"NYG","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["dak-prescott","QB","",20.9,20.9,20.9],
 ["george-pickens","WR","",18.4,15.5,12.6],
 ["javonte-williams","RB","",16.6,15.4,14.3],
@@ -252,7 +252,7 @@
 ["malik-davis","RB","IR",0,0,0],
 ["princeton-fant","TE","IR",0,0,0],
 ["sam-howell","QB","",0,0,0]]},
-"DEN":{"opp":"NE","home":0,"kickoff":"2027-01-04T01:20:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"DEN":{"opp":"NE","home":0,"kickoff":"2027-01-04T01:20:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["bo-nix","QB","",15.2,15.2,15.2],
 ["pat-bryant","WR","",13.5,11.1,8.7],
 ["jonah-coleman","RB","",12.7,11.8,10.9],
@@ -278,7 +278,7 @@
 ["caleb-lohner","TE","IR",0,0,0],
 ["jarrett-stidham","QB","",0,0,0],
 ["kolbe-katsis","WR","",0,0,0]]},
-"DET":{"opp":"CHI","home":0,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"DET":{"opp":"CHI","home":0,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jahmyr-gibbs","RB","Q",23.8,21.6,19.4],
 ["amon-ra-st-brown","WR","",17.9,14.5,11.1],
 ["jared-goff","QB","",15.6,15.6,15.6],
@@ -305,7 +305,7 @@
 ["joshua-dobbs","QB","",0,0,0],
 ["kendrick-law","WR","IR",0,0,0],
 ["tom-kennedy","WR","IR",0,0,0]]},
-"GB":{"opp":"HOU","home":1,"kickoff":"2027-01-05T01:15:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"GB":{"opp":"HOU","home":1,"kickoff":"2027-01-05T01:15:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jordan-love","QB","",17,17,17],
 ["josh-jacobs","RB","Q",15,13.7,12.4],
 ["christian-watson","WR","",14.9,12.7,10.4],
@@ -334,7 +334,7 @@
 ["thomas-yassmin","TE","IR",0,0,0],
 ["tucker-kraft","TE","IR",0,0,0],
 ["tyrod-taylor","QB","",0,0,0]]},
-"HOU":{"opp":"GB","home":0,"kickoff":"2027-01-05T01:15:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"HOU":{"opp":"GB","home":0,"kickoff":"2027-01-05T01:15:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["c-j-stroud","QB","",15.2,15.2,15.2],
 ["nico-collins","WR","",12.8,10.5,8.2],
 ["woody-marks","RB","Q",9.9,9,8],
@@ -365,7 +365,7 @@
 ["lewis-bond","WR","",0,0,0],
 ["nikko-remigio","WR","IR",0,0,0],
 ["noah-whittington","RB","O",0,0,0]]},
-"IND":{"opp":"CLE","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"IND":{"opp":"CLE","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jonathan-taylor","RB","",14.1,12.9,11.7],
 ["anthony-richardson","QB","",13.9,13.9,13.9],
 ["tyler-warren","TE","",9.9,7.7,5.4],
@@ -393,13 +393,13 @@
 ["nick-westbrook-ikhine","WR","",0,0,0],
 ["riley-leonard","QB","",0,0,0],
 ["will-mallory","TE","IR",0,0,0]]},
-"JAX":{"opp":"WAS","home":1,"kickoff":"2027-01-02T21:30:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"JAX":{"opp":"WAS","home":1,"kickoff":"2027-01-02T21:30:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["trevor-lawrence","QB","",16.7,16.7,16.7],
 ["parker-washington","WR","",14.8,12.6,10.5],
 ["bhayshul-tuten","RB","",12.8,11.8,10.8],
 ["jakobi-meyers","WR","",10.9,9,7.1],
 ["cam-little","K","",10.2,10.2,10.2],
-["brenton-strange","TE","",7.9,6.2,4.5],
+["brenton-strange","TE","",7.8,6.2,4.5],
 ["dst-jax","DST","",7.2,7.2,7.2],
 ["josh-cameron","WR","",6.8,5.6,4.5],
 ["j-k-dobbins","RB","",6.2,5.8,5.4],
@@ -419,7 +419,7 @@
 ["michael-wortham","WR","",0.1,0.1,0.1],
 ["quinn-ewers","QB","",0.1,0.1,0.1],
 ["brian-thomas-jr","WR","O",0,0,0]]},
-"KC":{"opp":"LAC","home":0,"kickoff":"2027-01-03T01:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"KC":{"opp":"LAC","home":0,"kickoff":"2027-01-03T01:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["kenneth-walker-iii","RB","",20.5,19,17.5],
 ["patrick-mahomes","QB","",17.8,17.8,17.8],
 ["travis-kelce","TE","",13.5,11,8.5],
@@ -452,7 +452,7 @@
 ["john-michael-gyllenborg","TE","IR",0,0,0],
 ["tyquan-thornton","WR","IR",0,0,0],
 ["xavier-worthy","WR","O",0,0,0]]},
-"LAC":{"opp":"KC","home":1,"kickoff":"2027-01-03T01:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"LAC":{"opp":"KC","home":1,"kickoff":"2027-01-03T01:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["justin-herbert","QB","",12.8,12.8,12.8],
 ["ladd-mcconkey","WR","",11.6,9.5,7.4],
 ["omarion-hampton","RB","",11.5,10.6,9.7],
@@ -481,7 +481,7 @@
 ["luke-grimm","WR","",0,0,0],
 ["scott-matlock","RB","",0,0,0],
 ["trey-lance","QB","IR",0,0,0]]},
-"LAR":{"opp":"TB","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"LAR":{"opp":"TB","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["blake-corum","RB","",17.4,16.5,15.6],
 ["matthew-stafford","QB","",12.4,12.4,12.4],
 ["konata-mumpfield","WR","",11.2,9.2,7.2],
@@ -514,7 +514,7 @@
 ["stetson-bennett","QB","SUS",0,0,0],
 ["terrance-ferguson","TE","IR",0,0,0],
 ["ty-simpson","QB","",0,0,0]]},
-"LV":{"opp":"ARI","home":0,"kickoff":"2027-01-03T21:05:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"LV":{"opp":"ARI","home":0,"kickoff":"2027-01-03T21:05:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["ashton-jeanty","RB","",19.3,17.2,15.1],
 ["fernando-mendoza","QB","",19.2,19.2,19.2],
 ["brock-bowers","TE","",18.4,15.3,12.2],
@@ -540,7 +540,7 @@
 ["ian-thomas","TE","O",0,0,0],
 ["michael-mayer","TE","IR",0,0,0],
 ["mike-washington-jr","RB","O",0,0,0]]},
-"MIA":{"opp":"BUF","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"MIA":{"opp":"BUF","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["ollie-gordon-ii","RB","",11.7,10.5,9.3],
 ["caleb-douglas","WR","",11.2,9.4,7.6],
 ["kyle-mccord","QB","",10.7,10.7,10.7],
@@ -569,7 +569,7 @@
 ["malik-washington","WR","IR",0,0,0],
 ["malik-willis","QB","IR",0,0,0],
 ["seydou-traore","TE","IR",0,0,0]]},
-"MIN":{"opp":"NYJ","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"MIN":{"opp":"NYJ","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["justin-jefferson","WR","",17.4,14.2,11],
 ["kirk-cousins","QB","",14.5,14.5,14.5],
 ["t-j-hockenson","TE","",11.6,9,6.5],
@@ -597,7 +597,7 @@
 ["josh-oliver","TE","IR",0,0,0],
 ["michael-briscoe","WR","O",0,0,0],
 ["odell-beckham-jr","WR","",0,0,0]]},
-"NE":{"opp":"DEN","home":1,"kickoff":"2027-01-04T01:20:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"NE":{"opp":"DEN","home":1,"kickoff":"2027-01-04T01:20:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["rhamondre-stevenson","RB","Q",14.7,13.1,11.4],
 ["tommy-devito","QB","Q",13.1,13.1,13.1],
 ["hunter-henry","TE","",8,6.3,4.6],
@@ -627,7 +627,7 @@
 ["myles-montgomery","RB","IR",0,0,0],
 ["reggie-gilliam","RB","IR",0,0,0],
 ["tanner-conner","TE","O",0,0,0]]},
-"NO":{"opp":"ATL","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"NO":{"opp":"ATL","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["spencer-rattler","QB","",15.6,15.6,15.6],
 ["chris-olave","WR","",15,12.4,9.7],
 ["travis-etienne","RB","",11.8,10.6,9.5],
@@ -658,7 +658,7 @@
 ["ty-chandler","RB","IR",0,0,0],
 ["tyler-shough","QB","IR",0,0,0],
 ["zamir-white","RB","",0,0,0]]},
-"NYG":{"opp":"DAL","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"NYG":{"opp":"DAL","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["malik-nabers","WR","",16.2,13.3,10.3],
 ["jameis-winston","QB","",15.8,15.8,15.8],
 ["isaiah-likely","TE","",15,12.2,9.4],
@@ -690,7 +690,7 @@
 ["jake-haener","QB","",0,0,0],
 ["jaxson-dart","QB","IR",0,0,0],
 ["lajohntay-wester","WR","O",0,0,0]]},
-"NYJ":{"opp":"MIN","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"NYJ":{"opp":"MIN","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["garrett-wilson","WR","",13.2,10.9,8.5],
 ["geno-smith","QB","Q",13.2,13.2,13.2],
 ["breece-hall","RB","",10.8,9.7,8.6],
@@ -717,7 +717,7 @@
 ["arian-smith","WR","IR",0,0,0],
 ["jamaal-pritchett","WR","",0,0,0],
 ["malik-mcclain","WR","",0,0,0]]},
-"PHI":{"opp":"SF","home":0,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"PHI":{"opp":"SF","home":0,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["makai-lemon","WR","",8.9,6.6,4.2],
 ["tanner-mckee","QB","",8.5,8.5,8.5],
 ["aj-dillon","RB","",7.8,6.8,5.7],
@@ -750,7 +750,7 @@
 ["johnny-wilson","WR","IR",0,0,0],
 ["saquon-barkley","RB","IR",0,0,0],
 ["will-shipley","RB","O",0,0,0]]},
-"PIT":{"opp":"TEN","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"PIT":{"opp":"TEN","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jaylen-warren","RB","",13.1,12,10.9],
 ["drew-allar","QB","",12.9,12.9,12.9],
 ["dk-metcalf","WR","",11.1,9.3,7.4],
@@ -781,7 +781,7 @@
 ["eli-heidenreich","RB","",0,0,0],
 ["mason-rudolph","QB","O",0,0,0],
 ["travis-homer","RB","IR",0,0,0]]},
-"SEA":{"opp":"CAR","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"SEA":{"opp":"CAR","home":0,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jaxon-smith-njigba","WR","",23.4,19.8,16.2],
 ["zach-charbonnet","RB","",15.3,14.1,13],
 ["sam-darnold","QB","",14.8,14.8,14.8],
@@ -813,7 +813,7 @@
 ["montorie-foster-jr","WR","",0,0,0],
 ["nick-mullens","QB","",0,0,0],
 ["robbie-ouzts","RB","IR",0,0,0]]},
-"SF":{"opp":"PHI","home":1,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"SF":{"opp":"PHI","home":1,"kickoff":"2027-01-03T21:25:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["brock-purdy","QB","",21.8,21.8,21.8],
 ["kaelon-black","RB","",16,14.8,13.7],
 ["george-kittle","TE","",13.7,11.5,9.3],
@@ -843,7 +843,7 @@
 ["kurtis-rourke","QB","",0,0,0],
 ["mike-evans","WR","O",0,0,0],
 ["ricky-pearsall","WR","IR",0,0,0]]},
-"TB":{"opp":"LAR","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"TB":{"opp":"LAR","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["sean-tucker","RB","",15.3,14.4,13.4],
 ["baker-mayfield","QB","",12.7,12.7,12.7],
 ["emeka-egbuka","WR","",9.3,7.5,5.7],
@@ -870,7 +870,7 @@
 ["david-sills","WR","",0,0,0],
 ["kameron-johnson","WR","IR",0,0,0],
 ["kenny-gainwell","RB","IR",0,0,0]]},
-"TEN":{"opp":"PIT","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"TEN":{"opp":"PIT","home":1,"kickoff":"2027-01-03T18:00:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["tony-pollard","RB","",15.9,14.4,12.8],
 ["cam-ward","QB","",13.6,13.6,13.6],
 ["elic-ayomanor","WR","",9.6,7.9,6.2],
@@ -900,7 +900,7 @@
 ["mitchell-trubisky","QB","",0,0,0],
 ["tyjae-spears","RB","IR",0,0,0],
 ["wan-dale-robinson","WR","IR",0,0,0]]},
-"WAS":{"opp":"JAX","home":0,"kickoff":"2027-01-02T21:30:00Z","saved":"2027-01-02T18:45:55Z","players":[
+"WAS":{"opp":"JAX","home":0,"kickoff":"2027-01-02T21:30:00Z","saved":"2027-01-02T18:58:12Z","players":[
 ["jayden-daniels","QB","",14.8,14.8,14.8],
 ["antonio-williams","WR","",10.9,8.7,6.4],
 ["stefon-diggs","WR","Q",10.4,8.3,6.2],
@@ -914,7 +914,7 @@
 ["jauan-jennings","WR","",2.4,1.9,1.4],
 ["ben-sinnott","TE","",2.2,1.7,1.2],
 ["jaden-bradley","WR","",2,1.6,1.2],
-["john-bates","TE","",1,0.7,0.5],
+["john-bates","TE","",0.9,0.7,0.5],
 ["colson-yankoff","TE","",0.7,0.5,0.4],
 ["marcus-mariota","QB","",0.5,0.5,0.5],
 ["athan-kaliakmanis","QB","",0.4,0.4,0.4],
